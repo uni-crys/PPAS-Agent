@@ -21,7 +21,7 @@ services:
       - .env
     environment:
       MONGO_ATLAS_URI: 'mongodb+srv://admin:admin123@users.0fjh4fa.mongodb.net/?retryWrites=true&w=majority&appName=Users'
-      PYTHONUNBUFFERED: "1"
+      PYTHONUNBUFFERED: 1
     ports:
       - "8000:8000"
     # --- 新增以下兩段 ---
