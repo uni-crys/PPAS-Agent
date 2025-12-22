@@ -1,0 +1,147 @@
+.DeploymentPipelineContainer {
+    display: flex;
+    justify-content: center;
+    /* align-items: center; */
+    flex-direction: row;
+}
+
+.DeploymentPipelineContainer-Inside {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.DeploymentPipelineItems {
+    flex-direction: column;
+    max-height: 700px;
+    overflow-y: scroll;
+}
+
+.DeploymentPipeline-Selector {
+    margin-bottom: 20px;
+    margin-right: 20px;
+}
+
+.TheModelItem {
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+    height: 60px;
+    background-color: rgba(248,249,250);
+    border-radius: 15px;
+    flex-direction: row;
+    padding: 10px;
+    white-space: nowrap;
+}
+
+
+.TheModelItem-Deploy, .TheModelItem-Delete, .TheModelItem-Removed {
+    width: 100px;
+    margin-left: 10px;
+    margin-right: 10px;
+}
+.TheModelItem-Removed {
+    background-color: orange;
+}
+.TheModelItem-Words {
+    font-size: 20px;
+    margin-left: 20px;
+    margin-right: 20px;
+    width: 270px;
+}
+
+.TheModelItem-Date {
+    font-size: 20px;
+    width: 100px;
+    margin-left: 20px;
+    margin-right: 20px;
+}
+.TheModelItem-Acc, .TheModelItem-Stock, .TheModelItem-Mse, .TheModelItem-User{
+    font-size: 20px;
+    width: 50px;
+    margin-left: 20px;
+    margin-right: 20px;
+}
+.DeploymentPipeline-titles {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: row;
+}
+
+.Thetitles {
+    font-size: 20px;
+    width: 100px;
+}
+
+.TheModelItem-Fake {
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    margin-bottom: 10px;
+    white-space: nowrap;
+}
+
+.notes-icon, .inforamtion-icon {
+    width: 30px;
+    height: 30px;
+    cursor: pointer;
+}
+
+.notes-icon {
+    margin-right: 30px;
+}
+
+.TheModelItem-Words-Deploy {
+    margin-left: 50px;
+}
+
+.TheModelItem-Words-Delete {
+    margin-left: 75px;
+}
+.TheModelItem-Words-Removed {
+    margin-left: 65px;
+}
+
+.TheModelItem-Words-Model_No {
+    margin-left: 120px;
+}
+.TheModelItem-Words-Training_Date {
+    margin-left: 170px;
+}
+.TheModelItem-Words-Accuracy {
+    margin-left: 30px;
+}
+.TheModelItem-Words-MSE {
+    margin-left: 20px;
+}
+.TheModelItem-Words-User {
+    margin-left: 40px;
+}
+.TheModelItem-Words-Stock {
+    margin-left: 45px;
+}
+.TheModelItem-Words-Notes {
+    margin-left: 15px;
+}
+.TheModelItem-Words-Hyperparameters {
+    margin-left: 15px;
+}
+.TheModelItem-title {
+    font-size: 20px;
+}
+@media screen and (max-width: 1200px) {
+    .DeploymentPipelineContainer {
+        flex-direction: column;
+        align-items: center;
+    }
+    .TheModelItem-Fake {
+        width: 1000px;
+        overflow-x: scroll;
+    }
+    .TheModelItem {
+        width: 1000px;
+        overflow-x: scroll;
+    }
+}

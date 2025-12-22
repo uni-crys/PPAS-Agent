@@ -1,0 +1,45 @@
+services:
+  # 1. MongoDB 資料庫服務
+  mongodb:
+    image: mongo:latest
+    container_name: mongodb_service
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: your_admin_user
+      MONGO_INITDB_ROOT_PASSWORD: your_strong_password
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  # 2. 後端 API 服務 (已開啟自動更新)
+  backend-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: backend_api_service
+    env_file:
+      - .env
+    environment:
+      MONGO_ATLAS_URI: 'mongodb+srv://admin:admin123@users.0fjh4fa.mongodb.net/?retryWrites=true&w=majority&appName=Users'
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "8000:8000"
+    # --- 新增以下兩段 ---
+    volumes:
+      - ./backend:/app  # 將本地 backend 資料夾掛載到容器內的 /app (請確認 Dockerfile 內的 WORKDIR)
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    # ------------------
+
+  # 3. 前端 Web 服務
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: react_nginx_web
+    ports:
+      - "80:80"
+    depends_on:
+      - backend-api
+
+volumes:
+  mongo_data:

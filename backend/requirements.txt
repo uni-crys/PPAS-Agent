@@ -1,0 +1,30 @@
+# 核心框架
+fastapi
+uvicorn
+python-dotenv
+pydantic
+pydantic-settings
+python-jose[cryptography]
+passlib[bcrypt]
+
+# AI 與 Agent
+langchain==0.3.13
+langchain-community==0.3.13
+langchain-core==0.3.28
+langchain-google-genai==2.0.7
+langchain-mongodb==0.2.0
+pymongo
+
+# 數據處理與 ETF
+pandas
+yfinance
+numpy<2.0.0
+# 加入 aipaas_sdk 依賴
+mlflow
+scikit-learn
+
+# 機器學習 (CPU 優化版)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.4.0
+
+

@@ -1,0 +1,17 @@
+.LoginContainer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    height: 600px;
+}
+.LoginInput {
+    width: 300px;
+}
+
+.LoginContainer-One {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+}

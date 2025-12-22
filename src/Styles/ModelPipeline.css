@@ -1,0 +1,186 @@
+.ModelPipelineContainer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+}
+
+.ModelPipeline-Hyperparameter {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 400px;
+    height: 540px;
+    flex-direction: column;
+}
+
+.ModelPipeline-Hyperparameter-title {
+    font-weight: bolder;
+}
+
+.ModelPipeline-Hyperparameter-staticmodify {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    justify-content: center;
+    align-items: center;
+}
+
+.ModelPipeline-Model {
+    width: 300px;
+    height: 150px;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    padding: 10px;
+    justify-content: center;
+}
+
+.ModelPipelineInside-One-Contatiner {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: row;
+}
+
+.ModelPipelineInside-Two-Contatiner {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+}
+
+.ModelPipeline-StocksSettings {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 300px;
+    height: 350px;
+    flex-direction: column;
+}
+
+.ModelPipeline-StocksSettings-form {
+    /* max-height: 150px; */
+    /* overflow-y: auto;  */
+    padding: 10px; 
+}
+
+.ModelPipelineNotes {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: row;
+}
+
+.ModelPipelineNotes-Input {
+    width: 570px;
+    margin: 10px;
+}
+
+.ModelPipeline-StocksSettings-TheContainer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: row;
+}
+
+.ModelPipeline-StocksSettings-time {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+}
+
+.ModelPipeline-StocksSettings-stock {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+}
+
+.mb-3 {
+    width: 150px;
+}
+
+.ModelPipeline-Hyperparameter-settings {
+    display: flex;
+    justify-content: flex-start;
+    flex-direction: row;
+}
+
+.ModelPipeline-Hyperparameter-NN {
+    font-size: 15px;
+}
+
+.ModelPipeline-Model-body {
+    display: flex;
+    justify-content: center;
+    flex-direction: row;
+    align-items: center;
+}
+
+.ModelPipeline-Model-block {
+    margin: 10px;
+}
+
+.ModelPipeline-ModelEx {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 400px;
+    height: 300px;
+    flex-direction: column;
+    padding: 10px;
+}
+
+.ModelPipeline-ModelEx-Container {
+    max-height: 260px;
+    overflow-y: scroll;
+}
+
+
+.ModelPipeline-HyperparameterEx {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 300px;
+    height: 540px;
+    flex-direction: column;
+}
+
+.ModelPipeline-HyperparameterEx-Container {
+    max-height: 500px;
+    overflow-y: scroll;
+    flex-direction: column;
+    padding: 10px;
+}
+.ModelPipeline-DataEx {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 400px;
+    height: 200px;
+    flex-direction: column;
+}
+
+.ModelPipeline-DataEx-Container {
+    display: flex;
+    flex-direction: column;
+}
+
+.ModelPipelineInside-sending-condation {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+}
+
+.ModelPipelineInside-blockforrwd {
+    display: flex;
+    flex-direction: row;
+}
+@media screen and (max-width: 1200px) {
+    .ModelPipelineInside-One-Contatiner {
+        flex-direction: column;
+    }
+}

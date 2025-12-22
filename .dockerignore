@@ -1,0 +1,14 @@
+# 確保這些關鍵項目存在於您的 .dockerignore 裡：
+node_modules
+.git
+.DS_Store
+build
+dist
+.env
+# 新增：排除本地虛擬環境資料夾
+env/
+venv/
+.venv/
+# 新增：排除 Python 編譯檔案
+__pycache__
+*.pyc
