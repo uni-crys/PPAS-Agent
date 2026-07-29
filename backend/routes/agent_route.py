@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
-from agents.core import etf_agent_executor
 import logging
 
 # 設定基礎日誌，確保訊息能正確輸出到終端機
@@ -18,6 +17,9 @@ async def chat_with_agent(request: ChatRequest, x_user_account: str = Header(Non
         raise HTTPException(status_code=400, detail="Missing x-user-account header")
 
     try:
+        # 延遲載入，避免缺少 Agent 金鑰時阻擋其他 API 啟動。
+        from agents.core import etf_agent_executor
+
         # 關鍵修改：在 config 中加入 "verbose": True
         # 這會強制 Runnable 鏈條在執行時開啟詳細日誌
         config = {

@@ -1,82 +1,162 @@
-.ModelPipelineTrainingContainer {
-    display: flex;
-    justify-content: center;
+.training-page {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 54px 28px 72px;
 }
-.ModelPipelineTraining-One-Container {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-direction: row;
-}
-.ModelPipelineTraining-Model-Hyperparameter {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 300px;
-    height: 560px;
-    flex-direction: column;
-}
-.ModelPipelineTraining-Model-Information {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-direction: column;
-    width: 700px;
-    height: 560px;
-}
-.ModelPipelineTraining-Model-Information-inside {
-    display: flex;
-    flex-direction: row;
-}
-.ModelPipelineTraining-Model-Information-Loss {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 300px;
-    height: 450px;
-    background-color: white !important;
-}
-.ModelPipelineTraining-Model-Information-Accuracy {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 300px;
-    height: 450px;
-    background-color: white !important;
-}
-.ModelPipelineTraining-Model-History {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 1040px;
-    height: 500px;
-}
-.ModelPipelineTraining-Model-Buttons {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-direction: row;
-}
-.ModelPipelineTraining-Model-theButton {
-    margin: 10px;
-}
-.ModelPipelineTraining-select {
-    display: flex;
-    flex-direction: column;
-    width: 300px;
+.training-header h2{margin:0 0 8px;color:var(--ink);font-size:34px;font-weight:800;letter-spacing:-.035em}.training-header p:last-child{margin:0;color:var(--text-muted)}
 
-}
-.ModelPipelineTraining-Big {
-    flex-direction: column;
+.training-header,
+.training-summary-card,
+.training-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
 }
 
-.ModelPipelineTraining-blockforrwd {
-    display: flex;
-    flex-direction: row;
+.prototype-eyebrow {
+  margin: 0 0 6px;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
 }
-@media screen and (max-width: 1200px) {
-    .ModelPipelineTraining-blockforrwd {
-        flex-direction: column;
-        align-items: center;
-    }
+
+.training-layout {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  gap: 22px;
+  margin-top: 28px;
+}
+
+.training-job-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.training-job-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: white;
+  text-align: left;
+}
+
+.training-job-card.active {
+  border-color: #9185e7;
+  background:#faf9ff;
+  box-shadow: 0 0 0 3px rgba(103,87,217,.12);
+}
+
+.training-job-card span {
+  color: #667085;
+  font-size: 13px;
+}
+
+.training-detail,
+.training-progress-panel,
+.training-panel,
+.training-summary-card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+}
+
+.training-detail {
+  padding: 22px;
+  box-shadow:var(--shadow);
+}
+.training-empty{display:grid;min-height:360px;place-content:center;text-align:center}.training-empty p{color:var(--text-muted)}
+
+.training-summary-card,
+.training-progress-panel,
+.training-panel {
+  padding: 20px;
+}
+
+.training-progress-panel {
+  margin-top: 16px;
+}
+
+.training-progress-panel .progress {
+  height: 18px;
+  margin: 10px 0;
+}
+
+.training-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.price-comparison-panel{margin-top:16px;min-height:auto!important}.panel-heading,.chart-legend{display:flex;align-items:center;justify-content:space-between;gap:16px}.panel-heading small{color:var(--brand);font-size:10px;font-weight:800;letter-spacing:.14em}.panel-heading h4{margin:4px 0 0;font-size:17px}.panel-heading>span{padding:6px 10px;border-radius:999px;background:var(--brand-soft);color:var(--brand);font-size:10px;font-weight:800}.price-chart-wrap{position:relative;margin-top:14px}.chart-legend{justify-content:flex-start;color:var(--text-muted);font-size:11px}.chart-legend span{display:flex;align-items:center;gap:6px}.chart-legend small{margin-left:auto}.chart-legend i{width:8px;height:8px;border-radius:50%}.actual-dot{background:var(--brand)}.predicted-dot{background:#27b99b}.price-chart{display:block;width:100%;height:auto;margin-top:10px;overflow:visible}.chart-grid-line{stroke:#ececf2;stroke-width:1}.chart-line{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.chart-line-actual{stroke:var(--brand)}.chart-line-predicted{stroke:#27b99b;stroke-dasharray:7 5}.chart-axis-labels{position:absolute;top:42px;right:4px;bottom:4px;display:flex;justify-content:space-between;flex-direction:column;color:#9a9daf;font-size:9px}
+.result-metric-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}.result-metric-grid>div{padding:17px;border:1px solid var(--line);border-radius:13px;background:#fafafd}.result-metric-grid span,.result-metric-grid strong,.result-metric-grid small{display:block}.result-metric-grid span{color:var(--text-muted);font-size:11px;font-weight:700}.result-metric-grid strong{margin:7px 0 4px;color:var(--ink);font-size:25px;letter-spacing:-.03em}.result-metric-grid small{color:#9a9daf;font-size:9px}.secondary-training-grid{grid-template-columns:1.35fr .65fr}
+
+.training-panel {
+  min-height: 240px;
+  overflow: auto;
+}
+
+.metric-bars {
+  display: flex;
+  min-height: 190px;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.metric-bar-column {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.metric-bar {
+  width: 34px;
+  border-radius: 7px 7px 2px 2px;
+}
+
+.metric-bar-loss { background: #ef8354; }
+.metric-bar-accuracy { background: #2a9d8f; }
+
+.metric-numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 30px;
+}
+
+.metric-numbers div {
+  padding: 18px;
+  border-radius: 10px;
+  background: #f7f8fa;
+}
+
+.metric-numbers span,
+.metric-numbers strong {
+  display: block;
+}
+
+.metric-numbers strong {
+  margin-top: 8px;
+  font-size: 28px;
+}
+
+.training-actions {
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+@media (max-width: 900px) {
+  .training-layout,
+  .training-grid,
+  .result-metric-grid {
+    grid-template-columns: 1fr;
+  }
 }

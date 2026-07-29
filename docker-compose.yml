@@ -20,14 +20,18 @@ services:
     env_file:
       - .env
     environment:
-      MONGO_ATLAS_URI: 'mongodb+srv://admin:admin123@users.0fjh4fa.mongodb.net/?retryWrites=true&w=majority&appName=Users'
+      MONGO_URI: '${MONGO_URI:-mongodb://your_admin_user:your_strong_password@mongodb:27017/?authSource=admin}'
+      MONGO_DB_NAME: '${MONGO_DB_NAME:-users_db}'
       PYTHONUNBUFFERED: 1
     ports:
       - "8000:8000"
     # --- 新增以下兩段 ---
     volumes:
       - ./backend:/app  # 將本地 backend 資料夾掛載到容器內的 /app (請確認 Dockerfile 內的 WORKDIR)
+      - model_artifacts:/app/artifacts
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    depends_on:
+      - mongodb
     # ------------------
 
   # 3. 前端 Web 服務
@@ -43,3 +47,4 @@ services:
 
 volumes:
   mongo_data:
+  model_artifacts:

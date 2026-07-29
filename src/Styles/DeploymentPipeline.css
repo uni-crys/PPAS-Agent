@@ -1,147 +1,121 @@
-.DeploymentPipelineContainer {
-    display: flex;
-    justify-content: center;
-    /* align-items: center; */
-    flex-direction: row;
+.model-management-page {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 54px 28px 72px;
 }
 
-.DeploymentPipelineContainer-Inside {
-    display: flex;
+.management-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+}
+.management-header h2{margin:0 0 8px;color:var(--ink);font-size:34px;font-weight:800;letter-spacing:-.035em}
+.management-header p:last-child{margin:0;color:var(--text-muted)}
+
+.management-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(180px, 1fr));
+  gap: 16px;
+  margin: 26px 0 18px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  box-shadow:0 8px 30px rgba(30,34,60,.05);
+}
+
+.management-table-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  box-shadow:var(--shadow);
+}
+
+.management-table-card th {
+  padding: 15px;
+  background: #f8f8fc;
+  color:#777b8f;
+  font-size:11px;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  white-space: nowrap;
+}
+
+.management-table-card td {
+  padding: 15px;
+  border-color:#eff0f5;
+  font-size:13px;
+}
+
+.management-table-card td small {
+  display: block;
+  margin-top: 3px;
+  color: #667085;
+}
+
+.management-actions {
+  display: flex;
+  gap: 7px;
+  white-space: nowrap;
+}
+.management-table-card tbody tr{transition:background .15s}.management-table-card tbody tr:hover{background:#faf9ff}
+
+.management-empty {
+  display: flex;
+  min-height: 260px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  color: #667085;
+}
+
+.model-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.model-detail-grid div {
+  padding: 16px;
+  border-radius: 10px;
+  background: #f6f7f8;
+}
+
+.model-detail-grid span,
+.model-detail-grid strong {
+  display: block;
+}
+
+.model-detail-grid span {
+  margin-bottom: 6px;
+  color: #667085;
+  font-size: 13px;
+}
+
+.model-detail-wide {
+  grid-column: 1 / -1;
+}
+
+.model-detail-wide pre {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 800px) {
+  .management-filters,
+  .model-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .management-header {
+    align-items: flex-start;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-}
+  }
 
-.DeploymentPipelineItems {
-    flex-direction: column;
-    max-height: 700px;
-    overflow-y: scroll;
-}
-
-.DeploymentPipeline-Selector {
-    margin-bottom: 20px;
-    margin-right: 20px;
-}
-
-.TheModelItem {
-    display: flex;
-    align-items: center;
-    margin-bottom: 10px;
-    height: 60px;
-    background-color: rgba(248,249,250);
-    border-radius: 15px;
-    flex-direction: row;
-    padding: 10px;
-    white-space: nowrap;
-}
-
-
-.TheModelItem-Deploy, .TheModelItem-Delete, .TheModelItem-Removed {
-    width: 100px;
-    margin-left: 10px;
-    margin-right: 10px;
-}
-.TheModelItem-Removed {
-    background-color: orange;
-}
-.TheModelItem-Words {
-    font-size: 20px;
-    margin-left: 20px;
-    margin-right: 20px;
-    width: 270px;
-}
-
-.TheModelItem-Date {
-    font-size: 20px;
-    width: 100px;
-    margin-left: 20px;
-    margin-right: 20px;
-}
-.TheModelItem-Acc, .TheModelItem-Stock, .TheModelItem-Mse, .TheModelItem-User{
-    font-size: 20px;
-    width: 50px;
-    margin-left: 20px;
-    margin-right: 20px;
-}
-.DeploymentPipeline-titles {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-direction: row;
-}
-
-.Thetitles {
-    font-size: 20px;
-    width: 100px;
-}
-
-.TheModelItem-Fake {
-    display: flex;
-    justify-content: flex-start;
-    width: 100%;
-    margin-bottom: 10px;
-    white-space: nowrap;
-}
-
-.notes-icon, .inforamtion-icon {
-    width: 30px;
-    height: 30px;
-    cursor: pointer;
-}
-
-.notes-icon {
-    margin-right: 30px;
-}
-
-.TheModelItem-Words-Deploy {
-    margin-left: 50px;
-}
-
-.TheModelItem-Words-Delete {
-    margin-left: 75px;
-}
-.TheModelItem-Words-Removed {
-    margin-left: 65px;
-}
-
-.TheModelItem-Words-Model_No {
-    margin-left: 120px;
-}
-.TheModelItem-Words-Training_Date {
-    margin-left: 170px;
-}
-.TheModelItem-Words-Accuracy {
-    margin-left: 30px;
-}
-.TheModelItem-Words-MSE {
-    margin-left: 20px;
-}
-.TheModelItem-Words-User {
-    margin-left: 40px;
-}
-.TheModelItem-Words-Stock {
-    margin-left: 45px;
-}
-.TheModelItem-Words-Notes {
-    margin-left: 15px;
-}
-.TheModelItem-Words-Hyperparameters {
-    margin-left: 15px;
-}
-.TheModelItem-title {
-    font-size: 20px;
-}
-@media screen and (max-width: 1200px) {
-    .DeploymentPipelineContainer {
-        flex-direction: column;
-        align-items: center;
-    }
-    .TheModelItem-Fake {
-        width: 1000px;
-        overflow-x: scroll;
-    }
-    .TheModelItem {
-        width: 1000px;
-        overflow-x: scroll;
-    }
+  .model-detail-wide {
+    grid-column: auto;
+  }
 }

@@ -5,32 +5,21 @@ import InputGroup from "react-bootstrap/InputGroup";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { setToken, fetchToken, setUser } from "../Auth.jsx";
-import axios from "axios";
+import { apiRequest } from "../utils/api";
 //Styles
 import "../Styles/Login.css";
 
-const apiBaseUrl =
-  process.env.REACT_APP_API_BASE_URL || "http://localhost:8000";
-
-console.log(apiBaseUrl);
 function Login() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const [showpassword, setshowpassword] = useState(false);
+  const [error, setError] = useState("");
   const navigate = useNavigate();
-  axios.defaults.withCredentials = true;
   const handleOnSubmit = async (e) => {
     e.preventDefault();
-    let result = await fetch(`${apiBaseUrl}/api/login`, {
+    const result = await apiRequest("/login", {
       method: "POST",
-      mode: "cors",
       body: JSON.stringify({ name, password }),
-      headers: {
-        "Content-Type": "application/json",
-      },
-      redirect: "follow",
     });
-    result = await result.json();
     console.log("Login Result:", result);
     
     if (result) {
@@ -44,7 +33,7 @@ function Login() {
         setUser(result.user); // 這是你原本就有的
         navigate("/Home");
       } else {
-        alert("Yor name or password is wrong!");
+        setError("帳號或密碼錯誤，請重新確認。");
       }
     }
     setName("");
@@ -54,42 +43,57 @@ function Login() {
     if (fetchToken()) {
       navigate("/Home");
     }
-  }, [fetchToken()]);
+  }, [navigate]);
   return (
     <div className="LoginContainer">
-      <h1>登入</h1>
+      <aside className="login-showcase">
+        <div className="login-brand"><span>P</span><strong>PPAS</strong></div>
+        <div>
+          <p>PRICE PREDICTION AS A SERVICE</p>
+          <h1>從資料到部署，<br />打造你的股價預測模型。</h1>
+          <div className="login-features">
+            <span>✓ 四種真實訓練模型</span>
+            <span>✓ Atlas 資料持久化</span>
+            <span>✓ 完整部署與推論流程</span>
+          </div>
+        </div>
+        <small>Prediction Studio · 2026</small>
+      </aside>
       {fetchToken() ? (
         <h3>你已經登入了</h3>
       ) : (
-        <div className="LoginContainer-One">
-          <InputGroup className="mb-3 LoginInput">
-            <InputGroup.Text id="inputGroup-sizing-default">
-              帳號
-            </InputGroup.Text>
+        <form className="LoginContainer-One" onSubmit={handleOnSubmit}>
+          <div className="login-form-head">
+            <span className="mobile-login-mark">P</span>
+            <p>歡迎回來</p>
+            <h2>登入 PPAS 工作台</h2>
+            <small>輸入帳號密碼以繼續管理你的模型。</small>
+          </div>
+          {error && <div className="alert alert-danger">{error}</div>}
+          <label>帳號</label>
+          <InputGroup className="LoginInput">
             <Form.Control
-              aria-label="Default"
-              aria-describedby="inputGroup-sizing-default"
+              aria-label="帳號"
+              placeholder="請輸入帳號"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => { setName(e.target.value); setError(""); }}
             />
           </InputGroup>
-          <InputGroup className="mb-3 LoginInput">
-            <InputGroup.Text id="inputGroup-sizing-default">
-              密碼
-            </InputGroup.Text>
+          <label>密碼</label>
+          <InputGroup className="LoginInput">
             <Form.Control
-              type={showpassword ? "text" : "password"}
-              aria-label="Default"
-              aria-describedby="inputGroup-sizing-default"
+              type="password"
+              aria-label="密碼"
+              placeholder="請輸入密碼"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => { setPassword(e.target.value); setError(""); }}
             />
           </InputGroup>
-          <Button variant="success" onClick={handleOnSubmit}>
-            送出
+          <Button type="submit" className="login-submit">
+            登入工作台 <span>→</span>
           </Button>
-          {/* <a href="/Signup">尚未註冊</a> */}
-        </div>
+          <p className="login-signup">還沒有帳號？ <button type="button" onClick={() => navigate("/Signup")}>建立新帳號</button></p>
+        </form>
       )}
     </div>
   );

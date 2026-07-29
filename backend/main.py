@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 
 from routes.route import router as base_router
 from routes.agent_route import router as ai_agent_router
+from routes.ml_route import router as ml_router
 
 load_dotenv()
 
@@ -32,6 +33,8 @@ app.add_middleware(
 app.include_router(base_router)
 # ai_agent_router 是處理 Gemini 對話的路由
 app.include_router(ai_agent_router)
+# 統一的模型生命週期 API；目前提供可完整操作的 UI 原型流程
+app.include_router(ml_router)
 
 @app.get("/")
 async def root():

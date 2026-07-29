@@ -44,6 +44,7 @@ backend/models/*.pt
 backend/models/*.pth
 backend/models/*.bin
 backend/models/*.onnx
+backend/artifacts/
 *.sqlite
 *.db
 

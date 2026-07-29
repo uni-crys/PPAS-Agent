@@ -7,30 +7,10 @@ import InputGroup from "react-bootstrap/InputGroup";
 import TheNavbar from "./NavBar";
 import { useNavigate } from "react-router-dom";
 import { fetchUser } from "../Auth.jsx";
+import { apiRequest } from "../utils/api";
 
 //Styles
 import "../Styles/ModelPipeline.css";
-
-const apiBaseUrl =
-  process.env.REACT_APP_API_BASE_URL || "http://localhost:3000";
-
-function generateRandomNumber() {
-  // 生成介於 0 到 1 之間的隨機數
-  let randomNumber = Math.random();
-
-  // 將隨機數限制為小數點後兩位
-  randomNumber = Math.floor(randomNumber * 100) / 100;
-
-  return randomNumber.toString();
-}
-
-function fake() {
-  // 生成一个 0 到 1 之间的随机数
-  const random = Math.random();
-
-  // 如果随机数小于 0.5，返回 Yes，否则返回 No
-  return random < 0.5 ? "Yes" : "No";
-}
 
 function ModelPipeline() {
   const [model, setModel] = useState("TR");
@@ -42,8 +22,8 @@ function ModelPipeline() {
   const [showarrResult, setShowarrResult] = useState(false);
   const [showSendingCondation, setshowSendingCondation] = useState(false);
   const [showSendingMessage, setshowSendingMessage] = useState(true);
+  const [submitError, setSubmitError] = useState("");
   const [themodelnums, setTheModelnums] = useState({ modelnums: [] });
-  const [thetrainingtime, setThetrainingtimes] = useState({ times: [] });
   const [note, setNote] = useState("");
   const [user, setUser] = useState("");
   const [minDate, setMinDate] = useState("2013-01-01");
@@ -60,6 +40,7 @@ function ModelPipeline() {
     learning_rate: 0.0001,
     batch_size: 64,
     warmup_steps: 4000,
+    num_epochs: 50,
   });
   const [arHyper, setArHyper] = useState({ p: 1, d: 1, q: 1 });
   const [nnHyper, setNnHyper] = useState({
@@ -137,21 +118,18 @@ function ModelPipeline() {
     const hours = today.getHours().toString().padStart(2, "0");
     const minutes = today.getMinutes().toString().padStart(2, "0");
     const newModelNums = [];
-    const newTimes = [];
     for (let i = 0; i < thestocks.stocks.length; i++) {
       newModelNums.push(
         `${model}-${thestocks.stocks[i]}-${year}${month}${day}-${hours}${minutes}`
       );
-      newTimes.push(`${year}/${month}/${day}`);
     }
     // 一次性将新的 modelnums 设置为状态
     setTheModelnums({
       modelnums: newModelNums,
     });
-    setThetrainingtimes({
-      times: newTimes,
-    });
-    if (starttime >= finishtime && starttime !== "" && finishtime !== "") {
+    if (!starttimeresult || !finishtimeresult) {
+      alert("請選擇完整的訓練資料起訖日期");
+    } else if (starttime >= finishtime) {
       alert("請重新選擇時間");
       setStartime(null);
       setFinishtime(null);
@@ -178,100 +156,46 @@ function ModelPipeline() {
   const handleCloseSendingCondation = () => {
     setshowSendingCondation(false);
   };
-  const handleOnSubmit = async (e) => {
-    const tmpstocks = thestocks.stocks;
-    let result = await fetch(
-      `${apiBaseUrl}/deploymentpipeline/modelpipeline/pushmodel`,
-      {
-        method: "post",
-        body: JSON.stringify({
-          user: user,
-          modelnumber: themodelnums.modelnums[e],
-          modeltype: model,
-          trainingtime: thetrainingtime.times[e],
-          starttime: starttimeresult,
-          finishtime: finishtimeresult,
-          stock: tmpstocks[e],
-          hyperparameter: finHyper,
-          note: note,
-        }),
-        headers: {
-          "Content-Type": "application/json",
-        },
-      }
-    );
-    result = await result.json();
-    console.warn(result);
-    if (result) {
-      if (result.status) {
-        if (e === themodelnums.modelnums.length - 1) {
-          setshowSendingMessage(false);
-          navigate("/ModelPipelineTraining", {
-            state: { modelnum: themodelnums.modelnums, hyper: finHyper },
-          });
-        }
-      } else {
-        alert("Please wait a few minutes before sending!");
-        setshowSendingCondation(false);
-      }
-    }
-
-    let resultfake = await fetch(`${apiBaseUrl}/deploymentpipeline/insert`, {
-      method: "post",
-      body: JSON.stringify({
-        modelnumber: themodelnums.modelnums[e],
-        lossgraph: "None",
-        accuracygraph: "None",
-        mse: generateRandomNumber(0, 1),
-        accuracy: generateRandomNumber(0, 1),
-        mse_list: [1, 2, 3],
-        acc_list: [1, 2, 3],
-        deploy: fake(),
-      }),
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-    resultfake = await resultfake.json();
-    console.warn(resultfake);
-    if (resultfake) {
-      if (resultfake.status) {
-        if (e === themodelnums.modelnums.length - 1) {
-          // alert("Data saved succesfully");
-        }
-      } else {
-        // alert("Please wait a few minutes before sending!");
-      }
-    }
-  };
-  // 在需要的地方调用该函数，比如点击按钮时
-  const handleClick = () => {
-    // 重复调用 handleOnSubmit 函数
+  const handleClick = async () => {
     setShowarrResult(false);
     setshowSendingCondation(true);
-    for (let i = 0; i < themodelnums.modelnums.length; i++) {
-      handleOnSubmit(i);
+    setshowSendingMessage(true);
+    setSubmitError("");
+    try {
+      const result = await apiRequest("/training-jobs", {
+        method: "POST",
+        body: JSON.stringify({
+          user: user || "demo",
+          model_type: model,
+          stocks: thestocks.stocks,
+          start_date: starttimeresult,
+          end_date: finishtimeresult,
+          hyperparameters: finHyper || {},
+          note,
+        }),
+      });
+      setshowSendingMessage(false);
+      navigate("/ModelPipelineTraining", {
+        state: {
+          jobIds: result.jobs.map((job) => job.id),
+          hyper: finHyper || {},
+        },
+      });
+    } catch (error) {
+      setSubmitError(error.message);
+      setshowSendingMessage(false);
     }
   };
 
   const fetchETFtime = async () => {
     try {
       // 获取数据
-      let result = await fetch(`${apiBaseUrl}/modelpipeline/getetftime`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        redirect: "follow",
-      });
-
-      // 解析 JSON 格式的数据
-      result = await result.json();
+      await apiRequest("/catalog");
       // console.log(result.start_time);
       // console.log(result.end_time);
       // 更新组件状态
-      setMinDate(result.start_time);
-      setMaxDate(result.end_time);
+      setMinDate("2010-01-01");
+      setMaxDate(new Date().toISOString().slice(0, 10));
     } catch (error) {
       console.error("Error fetching data:", error);
     }
@@ -282,12 +206,20 @@ function ModelPipeline() {
     if (fetchUser()) {
       setUser(fetchUser());
     }
-  }, [fetchUser()]);
+  }, []);
 
   return (
     <div>
       <TheNavbar />
       <div className="ModelPipelineContainer">
+        <header className="pipeline-page-header">
+          <div>
+            <p className="prototype-eyebrow">TRAINING CONFIGURATOR</p>
+            <h1>建立模型訓練任務</h1>
+            <p>選擇模型、資料範圍與超參數，系統會在後端建立可追蹤的訓練工作。</p>
+          </div>
+          <div className="pipeline-step"><span>1</span> 設定 <i /> <span>2</span> 訓練 <i /> <span>3</span> 部署</div>
+        </header>
         <div className="ModelPipelineInside-One-Contatiner">
           <div className="ModelPipelineInside-blockforrwd">
             <div className="ModelPipelineInside-Two-Contatiner">
@@ -503,6 +435,14 @@ function ModelPipeline() {
                         aria-describedby="inputGroup-sizing-sm"
                         name="max_length"
                         value={trHyper.max_length}
+                        onChange={handleChangeHyperparameter}
+                      />
+                    </InputGroup>
+                    <InputGroup size="sm" className="mb-3">
+                      <InputGroup.Text>num_epochs</InputGroup.Text>
+                      <Form.Control
+                        name="num_epochs"
+                        value={trHyper.num_epochs}
                         onChange={handleChangeHyperparameter}
                       />
                     </InputGroup>
@@ -979,7 +919,7 @@ function ModelPipeline() {
                   : { display: "none" }
               }
             >
-              <h3>Data saved succesfully</h3>
+              <h3>{submitError || "訓練任務建立成功"}</h3>
             </div>
           </Modal.Body>
         </Modal>

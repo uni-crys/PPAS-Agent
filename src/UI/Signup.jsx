@@ -4,28 +4,21 @@ import Form from "react-bootstrap/Form";
 import InputGroup from "react-bootstrap/InputGroup";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiRequest } from "../utils/api";
 //Styles
 import "../Styles/Signup.css";
-
-const apiBaseUrl =
-  process.env.REACT_APP_API_BASE_URL || "http://localhost:3000";
 
 function Signup() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showpassword, setShowpassword] = useState(false);
   const navigate = useNavigate();
   const handleOnSubmit = async (e) => {
     e.preventDefault();
-    let result = await fetch(`${apiBaseUrl}/api/signup`, {
-      method: "post",
+    const result = await apiRequest("/signup", {
+      method: "POST",
       body: JSON.stringify({ name, email, password }),
-      headers: {
-        "Content-Type": "application/json",
-      },
     });
-    result = await result.json();
     console.warn(result);
     if (result) {
       if (result.status) {
@@ -64,7 +57,7 @@ function Signup() {
       <InputGroup className="mb-3 LoginInput">
         <InputGroup.Text id="inputGroup-sizing-default">密碼</InputGroup.Text>
         <Form.Control
-          type={showpassword ? "text" : "password"}
+          type="password"
           aria-label="Default"
           aria-describedby="inputGroup-sizing-default"
           value={password}

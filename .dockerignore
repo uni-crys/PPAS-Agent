@@ -9,6 +9,10 @@ dist
 env/
 venv/
 .venv/
+backend/env/
+backend/venv/
+backend/aipaas_sdk/
+backend/artifacts/
 # 新增：排除 Python 編譯檔案
 __pycache__
 *.pyc

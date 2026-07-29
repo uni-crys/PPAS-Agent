@@ -33,7 +33,7 @@ class ETFChronosEngine:
             last_date_str = doc["data"][-1]["trade_date"]
             if last_date_str != datetime.now().strftime('%Y-%m-%d') and datetime.now().hour >= 14:
                 print(f"資料過舊，觸發自動更新: {filename}")
-                auto_update_etf_data()
+                auto_update_etf_data(dry_run=False)
         
         if not doc or "data" not in doc:
             return None
