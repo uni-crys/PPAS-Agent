@@ -71,6 +71,7 @@
   box-shadow:var(--shadow);
 }
 .training-empty{display:grid;min-height:360px;place-content:center;text-align:center}.training-empty p{color:var(--text-muted)}
+.training-complete-banner{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-top:24px;padding:18px 20px;border:1px solid #ccebdc;border-radius:14px;background:#f1fbf6}.training-complete-banner>div{display:flex;align-items:center;gap:13px}.training-complete-banner>div>span{display:grid;width:34px;height:34px;place-items:center;border-radius:10px;background:#15936f;color:#fff;font-weight:900}.training-complete-banner strong,.training-complete-banner small{display:block}.training-complete-banner small{margin-top:3px;color:#5f786d}
 
 .training-summary-card,
 .training-progress-panel,

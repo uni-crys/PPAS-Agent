@@ -9,7 +9,7 @@ function TheNavbar() {
     ["/Home", "總覽"],
     ["/Chat", "AI 分析"],
     ["/ModelPipeline", "模型訓練"],
-    ["/ModelPipelineTraining", "訓練結果"],
+    ["/ModelPipelineTraining", "訓練進度"],
     ["/DeploymentPipeline", "模型管理"],
     ["/PredictionPipeline", "股價預測"],
   ];

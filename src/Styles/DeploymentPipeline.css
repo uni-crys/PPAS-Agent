@@ -103,6 +103,8 @@
   margin: 0;
   white-space: pre-wrap;
 }
+.detail-modal-eyebrow{display:block;margin-bottom:4px;color:var(--brand);font-size:9px;font-weight:800;letter-spacing:.16em}.model-detail-content{display:flex;flex-direction:column;gap:18px}.detail-result-section{padding:20px;border:1px solid var(--line);border-radius:15px;background:#fafafd}.detail-section-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}.detail-section-heading small{color:var(--brand);font-size:9px;font-weight:800;letter-spacing:.14em}.detail-section-heading h5{margin:3px 0 0;font-weight:800}.detail-metric-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}.detail-metric-grid>div{padding:14px;border:1px solid var(--line);border-radius:11px;background:#fff}.detail-metric-grid span,.detail-metric-grid strong,.detail-metric-grid small{display:block}.detail-metric-grid span{color:var(--text-muted);font-size:10px;font-weight:700}.detail-metric-grid strong{margin:5px 0 2px;color:var(--ink);font-size:21px}.detail-metric-grid small{color:#9a9daf;font-size:9px}.detail-chart-card{padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff}.detail-parameters{padding:16px;border-radius:12px;background:#f6f7fa}.detail-parameters>span{display:block;margin-bottom:8px;color:var(--text-muted);font-size:11px;font-weight:700}.detail-parameters pre{margin:0;font-size:11px;white-space:pre-wrap}
+.detail-chart-card .price-chart-wrap{position:relative}.detail-chart-card .chart-legend{display:flex;align-items:center;justify-content:flex-start;gap:16px;color:var(--text-muted);font-size:10px}.detail-chart-card .chart-legend span{display:flex;align-items:center;gap:6px}.detail-chart-card .chart-legend small{margin-left:auto}.detail-chart-card .chart-legend i{width:8px;height:8px;border-radius:50%}.detail-chart-card .actual-dot{background:var(--brand)}.detail-chart-card .predicted-dot{background:#27b99b}.detail-chart-card .price-chart{display:block;width:100%;height:auto;margin-top:8px}.detail-chart-card .chart-grid-line{stroke:#ececf2;stroke-width:1}.detail-chart-card .chart-line{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.detail-chart-card .chart-line-actual{stroke:var(--brand)}.detail-chart-card .chart-line-predicted{stroke:#27b99b;stroke-dasharray:7 5}.detail-chart-card .chart-axis-labels{position:absolute;top:36px;right:3px;bottom:3px;display:flex;justify-content:space-between;flex-direction:column;color:#9a9daf;font-size:8px}
 
 @media (max-width: 800px) {
   .management-filters,
@@ -118,4 +120,5 @@
   .model-detail-wide {
     grid-column: auto;
   }
+  .detail-metric-grid{grid-template-columns:1fr 1fr}
 }

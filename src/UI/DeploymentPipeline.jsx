@@ -7,6 +7,7 @@ import Spinner from "react-bootstrap/Spinner";
 import Table from "react-bootstrap/Table";
 import TheNavbar from "./NavBar";
 import { apiRequest } from "../utils/api";
+import ModelResultChart from "../components/ModelResultChart";
 import "../Styles/DeploymentPipeline.css";
 
 function DeploymentPipeline() {
@@ -175,19 +176,49 @@ function DeploymentPipeline() {
         </section>
       </main>
 
-      <Modal show={Boolean(selectedModel)} onHide={() => setSelectedModel(null)} size="lg" centered>
-        <Modal.Header closeButton><Modal.Title>模型詳情</Modal.Title></Modal.Header>
+      <Modal show={Boolean(selectedModel)} onHide={() => setSelectedModel(null)} size="xl" centered scrollable>
+        <Modal.Header closeButton>
+          <Modal.Title>
+            <small className="detail-modal-eyebrow">MODEL PERFORMANCE</small>
+            模型詳情與訓練結果
+          </Modal.Title>
+        </Modal.Header>
         <Modal.Body>
           {selectedModel && (
-            <div className="model-detail-grid">
-              <div><span>模型編號</span><strong>{selectedModel.id}</strong></div>
-              <div><span>資料區間</span><strong>{selectedModel.training_period.start} ～ {selectedModel.training_period.end}</strong></div>
-              <div><span>建立者</span><strong>{selectedModel.user}</strong></div>
-              <div><span>備註</span><strong>{selectedModel.note || "無"}</strong></div>
-              <div className="model-detail-wide">
-                <span>超參數</span>
-                <pre>{JSON.stringify(selectedModel.hyperparameters, null, 2)}</pre>
+            <div className="model-detail-content">
+              <div className="model-detail-grid">
+                <div><span>模型編號</span><strong>{selectedModel.id}</strong></div>
+                <div><span>資料區間</span><strong>{selectedModel.training_period.start} ～ {selectedModel.training_period.end}</strong></div>
+                <div><span>模型／股票</span><strong>{selectedModel.model_name} · {selectedModel.stock}</strong></div>
+                <div><span>建立者／備註</span><strong>{selectedModel.user} · {selectedModel.note || "無備註"}</strong></div>
               </div>
+
+              <section className="detail-result-section">
+                <div className="detail-section-heading">
+                  <div><small>VALIDATION METRICS</small><h5>模型驗證表現</h5></div>
+                  <Badge bg={selectedModel.status === "ready" ? "success" : "secondary"}>
+                    {selectedModel.status === "ready" ? "訓練完成" : selectedModel.status}
+                  </Badge>
+                </div>
+                <div className="detail-metric-grid">
+                  <div><span>方向準確率</span><strong>{selectedModel.metrics ? `${selectedModel.metrics.directional_accuracy}%` : "—"}</strong><small>漲跌方向判斷</small></div>
+                  <div><span>MAPE</span><strong>{selectedModel.metrics ? `${selectedModel.metrics.mape}%` : "—"}</strong><small>平均百分比誤差</small></div>
+                  <div><span>MAE</span><strong>{selectedModel.metrics?.mae ?? "—"}</strong><small>平均價格誤差</small></div>
+                  <div><span>MSE</span><strong>{selectedModel.metrics?.mse ?? "—"}</strong><small>均方誤差</small></div>
+                </div>
+                <div className="detail-chart-card">
+                  <ModelResultChart
+                    actual={selectedModel.metrics?.actual}
+                    predicted={selectedModel.metrics?.predicted}
+                    compact
+                  />
+                </div>
+              </section>
+
+              <section className="detail-parameters">
+                <span>訓練超參數</span>
+                <pre>{JSON.stringify(selectedModel.hyperparameters, null, 2)}</pre>
+              </section>
             </div>
           )}
         </Modal.Body>

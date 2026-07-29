@@ -5,6 +5,7 @@ import TheNavbar from "./NavBar";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../utils/api";
+import ModelResultChart from "../components/ModelResultChart";
 import "../Styles/ModelPipelineTraining.css";
 
 const statusLabels = {
@@ -33,55 +34,13 @@ function MetricBars({ values = [], kind }) {
   );
 }
 
-function PriceComparisonChart({ actual = [], predicted = [] }) {
-  if (!actual.length || !predicted.length) {
-    return <p className="text-muted">完成訓練後顯示價格比較</p>;
-  }
-  const count = Math.min(actual.length, predicted.length);
-  const actualValues = actual.slice(-count);
-  const predictedValues = predicted.slice(-count);
-  const values = [...actualValues, ...predictedValues];
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const range = max - min || 1;
-  const width = 720;
-  const height = 250;
-  const padding = 26;
-  const points = (series) =>
-    series
-      .map((value, index) => {
-        const x = padding + (index / Math.max(1, count - 1)) * (width - padding * 2);
-        const y = height - padding - ((value - min) / range) * (height - padding * 2);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(" ");
-
-  return (
-    <div className="price-chart-wrap">
-      <div className="chart-legend">
-        <span><i className="actual-dot" /> 實際股價</span>
-        <span><i className="predicted-dot" /> 預測股價</span>
-        <small>最近 {count} 個驗證交易日</small>
-      </div>
-      <svg className="price-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="實際與預測股價比較">
-        {[0, 1, 2, 3, 4].map((line) => {
-          const y = padding + (line / 4) * (height - padding * 2);
-          return <line key={line} x1={padding} y1={y} x2={width - padding} y2={y} className="chart-grid-line" />;
-        })}
-        <polyline points={points(actualValues)} className="chart-line chart-line-actual" />
-        <polyline points={points(predictedValues)} className="chart-line chart-line-predicted" />
-      </svg>
-      <div className="chart-axis-labels"><span>{min.toFixed(2)}</span><span>{max.toFixed(2)}</span></div>
-    </div>
-  );
-}
-
 function ModelPipelineTraining() {
   const { state } = useLocation();
   const navigate = useNavigate();
   const [jobs, setJobs] = useState([]);
   const [selectedId, setSelectedId] = useState(state?.jobIds?.[0] || "");
   const [error, setError] = useState("");
+  const [completedCount, setCompletedCount] = useState(0);
   const requestedJobIds = useMemo(() => state?.jobIds || [], [state]);
 
   useEffect(() => {
@@ -94,8 +53,14 @@ function ModelPipelineTraining() {
             )
           : (await apiRequest("/training-jobs")).jobs.slice(0, 30);
         if (active) {
-          setJobs(result);
-          if (!selectedId && result.length) setSelectedId(result[0].id);
+          const activeJobs = result.filter((job) => job.status !== "succeeded");
+          setJobs(activeJobs);
+          setCompletedCount(result.length - activeJobs.length);
+          setSelectedId((current) =>
+            activeJobs.some((job) => job.id === current)
+              ? current
+              : activeJobs[0]?.id || ""
+          );
           setError("");
         }
         return result;
@@ -117,7 +82,7 @@ function ModelPipelineTraining() {
       active = false;
       window.clearInterval(timer);
     };
-  }, [requestedJobIds, selectedId]);
+  }, [requestedJobIds]);
 
   const selectedJob = jobs.find((job) => job.id === selectedId) || jobs[0];
   const hyperparameters = selectedJob?.hyperparameters || state?.hyper || {};
@@ -130,7 +95,7 @@ function ModelPipelineTraining() {
           <div>
             <p className="prototype-eyebrow">MODEL TRAINING</p>
             <h2>模型訓練中心</h2>
-            <p>即時查看訓練進度、驗證指標，以及實際與預測股價的差異。</p>
+            <p>集中查看等待中、訓練中與失敗的任務；完成後會自動移至模型管理。</p>
           </div>
           <Button variant="outline-dark" onClick={() => navigate("/ModelPipeline")}>
             建立另一批任務
@@ -138,6 +103,17 @@ function ModelPipelineTraining() {
         </header>
 
         {error && <div className="alert alert-danger">{error}</div>}
+        {completedCount > 0 && jobs.length === 0 && (
+          <div className="training-complete-banner">
+            <div>
+              <span>✓</span>
+              <div><strong>訓練已完成</strong><small>{completedCount} 個模型已移至模型管理，可查看完整評估圖表。</small></div>
+            </div>
+            <Button variant="success" onClick={() => navigate("/DeploymentPipeline")}>
+              前往模型管理
+            </Button>
+          </div>
+        )}
 
         <div className="training-layout">
           <aside className="training-job-list">
@@ -155,10 +131,10 @@ function ModelPipelineTraining() {
             ))}
           </aside>
 
-          {!selectedJob && !error && (
+          {!selectedJob && !error && completedCount === 0 && (
             <section className="training-detail training-empty">
-              <h3>目前沒有訓練紀錄</h3>
-              <p>建立模型後，訓練結果與圖表會顯示在這裡。</p>
+              <h3>目前沒有進行中的任務</h3>
+              <p>建立模型後，等待與訓練進度會顯示在這裡。</p>
             </section>
           )}
           {selectedJob && (
@@ -195,7 +171,7 @@ function ModelPipelineTraining() {
                     <div><small>VALIDATION RESULT</small><h4>實際股價 vs. 預測股價</h4></div>
                     <span>驗證資料集</span>
                   </div>
-                  <PriceComparisonChart
+                  <ModelResultChart
                     actual={selectedJob.metrics?.actual}
                     predicted={selectedJob.metrics?.predicted}
                   />
