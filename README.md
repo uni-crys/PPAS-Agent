@@ -1,70 +1,397 @@
-# Getting Started with Create React App
+# PPAS Agent
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+PPAS（Price Prediction as a Service）是一套可操作的 ETF 股價預測平台，整合資料更新、模型訓練、評估、部署、推論與 AI 對話功能。
 
-## Available Scripts
+目前支援四種真正的模型 trainer：
 
-In the project directory, you can run:
+- Linear Regression（scikit-learn）
+- ARIMA（statsmodels）
+- 2-Layer Neural Network（scikit-learn MLPRegressor）
+- Transformer（PyTorch）
 
-### `npm start`
+前端可設定股票、資料期間與超參數；後端會建立非同步訓練任務，將模型、指標與預測結果持久化至 MongoDB，並將模型 artifact 保存於 Docker volume。
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+> 本專案提供模型研究與系統原型，不構成任何投資建議。
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## 功能
 
-### `npm test`
+- 使用者註冊與登入
+- LR、ARIMA、NN、Transformer 模型訓練
+- MongoDB 持久化訓練任務、模型與預測紀錄
+- 訓練進度追蹤與失敗任務重試
+- 實際股價與預測股價折線圖
+- 方向準確率、MAPE、MAE、MSE 與 Loss 指標
+- 模型部署、下架與刪除
+- 最多比較四個已部署模型的預測結果
+- Yahoo Finance ETF 行情增量更新
+- 台北時間平日 14:30 自動檢查行情
+- 訓練與預測前自動檢查資料新鮮度
+- PPAS AI Agent 對話介面
+- Docker Compose 一鍵啟動
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## 系統架構
 
-### `npm run build`
+```mermaid
+flowchart LR
+    UI["React UI"] -->|"/api"| Nginx["Nginx :80"]
+    Nginx --> API["FastAPI :8000"]
+    API --> Jobs["Training jobs"]
+    Jobs --> LR["Linear Regression"]
+    Jobs --> AR["ARIMA"]
+    Jobs --> NN["Neural Network"]
+    Jobs --> TR["Transformer"]
+    API --> Mongo["MongoDB Atlas / Local MongoDB"]
+    Jobs --> Artifacts["Model artifact volume"]
+    API --> Yahoo["Yahoo Finance"]
+    API --> Agent["PPAS Agent"]
+```
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+### 模型生命週期
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```text
+選擇模型與參數
+    → 建立 Training Job
+    → 後端訓練與驗證
+    → 查看模型評估
+    → 部署模型
+    → 預測股價
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+完成的訓練任務會從「訓練進度」移除，模型與完整評估結果會保留在「模型管理 → 詳情」。
 
-### `npm run eject`
+## 技術棧
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+| 區域 | 技術 |
+|---|---|
+| Frontend | React 18、React Router、React Bootstrap |
+| Reverse proxy | Nginx |
+| Backend | FastAPI、Uvicorn、Python 3.11 |
+| Database | MongoDB / MongoDB Atlas |
+| ML | scikit-learn、statsmodels、PyTorch |
+| Market data | pandas、yfinance |
+| Agent | LangChain、Google Generative AI |
+| Runtime | Docker Compose |
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+## 專案目錄
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+```text
+PPAS-Agent/
+├── backend/
+│   ├── agents/                  # PPAS Agent 與工具
+│   ├── config/                  # MongoDB 連線設定
+│   ├── models/                  # PyTorch 模型定義
+│   ├── routes/
+│   │   ├── ml_route.py          # 訓練、模型、部署、推論 API
+│   │   ├── agent_route.py       # Agent API
+│   │   └── route.py             # 登入與舊版相容 API
+│   ├── services/
+│   │   ├── training.py          # 四種 trainer 與推論流程
+│   │   └── market_data.py       # 資料新鮮度與 14:30 排程
+│   ├── utils/
+│   │   └── ETFdata_uploader.py  # ETF 增量更新、驗證與備份
+│   └── main.py
+├── src/
+│   ├── components/              # 共用圖表元件
+│   ├── Styles/
+│   ├── UI/
+│   └── utils/api.js             # 統一前端 API client
+├── docker-compose.yml
+├── Dockerfile.frontend
+└── nginx.conf
+```
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+## 快速開始
 
-## Learn More
+### 必要環境
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+- Docker Desktop
+- MongoDB Atlas project，或使用 Compose 提供的本機 MongoDB
+- Atlas 必須已有 `etf_data_collection` 才能執行模型訓練
+- 若要使用 PPAS Agent，需要 Google API key
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+### 1. 建立環境設定
 
-### Code Splitting
+```bash
+cp .env.example .env
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+MongoDB Atlas 範例：
 
-### Analyzing the Bundle Size
+```dotenv
+MONGO_URI=mongodb+srv://<username>:<password>@<cluster-host>/?retryWrites=true&w=majority
+MONGO_DB_NAME=users_db
+GOOGLE_API_KEY=<optional-google-api-key>
+REACT_APP_API_BASE_URL=
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+注意：
 
-### Making a Progressive Web App
+- 請勿將 `.env` 提交至 Git。
+- Atlas 帳號需要對 `users_db` 具備讀寫權限。
+- Atlas Network Access 必須允許目前電腦或部署環境的 IP。
+- 密碼若包含特殊字元，必須先進行 URL encoding。
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+若不設定 Atlas URI，Compose 預設會連線至本機 MongoDB：
 
-### Advanced Configuration
+```text
+mongodb://your_admin_user:your_strong_password@mongodb:27017/?authSource=admin
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+本機 MongoDB 初始不含 ETF 資料，因此只能啟動系統，無法直接訓練模型。
 
-### Deployment
+### 2. 啟動服務
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+```bash
+docker compose up -d --build
+```
 
-### `npm run build` fails to minify
+### 3. 開啟系統
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+| 服務 | URL |
+|---|---|
+| PPAS 前端 | http://localhost |
+| FastAPI | http://localhost:8000 |
+| Swagger API 文件 | http://localhost:8000/docs |
+| 本機 MongoDB | mongodb://localhost:27017 |
+
+查看容器：
+
+```bash
+docker compose ps
+```
+
+查看後端日誌：
+
+```bash
+docker compose logs -f backend-api
+```
+
+停止服務：
+
+```bash
+docker compose down
+```
+
+不要使用 `docker compose down -v`，除非確定要刪除本機 MongoDB 與模型 artifact volume。
+
+## 前端操作流程
+
+1. 建立帳號並登入。
+2. 在「模型訓練」選擇模型、股票、資料期間與超參數。
+3. 送出後進入「訓練進度」查看等待中或執行中的任務。
+4. 任務完成後前往「模型管理」。
+5. 點擊模型的「詳情」查看驗證圖表與指標。
+6. 將模型部署為 Online。
+7. 前往「股價預測」選擇已部署模型與未來日期。
+
+## 模型設計
+
+### 訓練資料
+
+目前使用最近 14 個交易日建立時間序列輸入，特徵包含：
+
+- 開盤價變化
+- 最高價變化
+- 最低價變化
+- 收盤價變化
+- 成交量變化
+- 當日振幅
+
+資料採時間順序切分：
+
+```text
+前 80%：訓練集
+後 20%：驗證集
+```
+
+### 預測目標
+
+新版模型在內部預測下一交易日的對數報酬率：
+
+```text
+預測股價 = 最新股價 × exp(預測對數報酬率)
+```
+
+API 與前端輸出仍然是股價。這種設計可降低股票分割與不同價格尺度對模型的影響。
+
+推論預設限制每日報酬率在 ±10% 內，可透過 `daily_return_cap` 調整，但後端最高限制為 30%。
+
+### 評估指標
+
+| 指標 | 說明 |
+|---|---|
+| 方向準確率 | 預測漲跌方向與實際方向一致的比例 |
+| MAPE | 平均絕對百分比誤差 |
+| MAE | 平均絕對價格誤差 |
+| MSE | 均方誤差 |
+| Loss history | 模型訓練期間的 loss 趨勢 |
+
+「方向準確率」不是預測正確的機率，也不是統計信賴區間。
+
+### Artifact 格式
+
+| 模型 | 格式 |
+|---|---|
+| LR | `.joblib` |
+| ARIMA | `.joblib` |
+| NN | `.joblib` |
+| Transformer | `.pt` |
+
+Artifact 保存於容器的 `/app/artifacts`，並掛載至 `model_artifacts` named volume。
+
+## ETF 資料
+
+預設支援：
+
+- 0050
+- 0052
+- 0056
+- 00632R
+- 00679B
+- 00878
+
+Atlas 的 `etf_data_collection` 文件格式：
+
+```json
+{
+  "filename": "0050",
+  "data": [
+    {
+      "trade_date": "2026-07-29",
+      "open_price": 94.0,
+      "high_price": 95.0,
+      "low_price": 93.0,
+      "close_price": 93.7,
+      "volume": 12345678
+    }
+  ]
+}
+```
+
+### 自動更新規則
+
+- 使用 `Asia/Taipei` 時區。
+- 平日 14:30 執行一次自動檢查。
+- 週末不執行。
+- 平日休市最多嘗試一次，結果會記錄於 `market_data_update_runs`。
+- 後端在平日 14:30 後啟動時會補做當日檢查。
+- 建立模型訓練與執行預測前都會檢查資料日期。
+- 使用 MongoDB 執行紀錄與程序鎖避免同一天重複或併發更新。
+
+更新程式使用 Yahoo Finance raw OHLCV（`auto_adjust=False`），只新增較新的交易日，不重寫既有清洗資料。正式更新前會：
+
+1. 下載包含重疊日期的資料。
+2. 驗證價格尺度。
+3. 排除重複日期。
+4. 將原始 MongoDB 文件備份至 `etf_data_backups`。
+5. 使用 optimistic concurrency 寫入。
+
+手動預覽，不寫入：
+
+```bash
+docker compose exec backend-api python utils/ETFdata_uploader.py
+```
+
+正式更新：
+
+```bash
+docker compose exec backend-api python utils/ETFdata_uploader.py --apply
+```
+
+## MongoDB collections
+
+| Collection | 用途 |
+|---|---|
+| `user_collection` | 使用者資料 |
+| `etf_data_collection` | ETF 歷史行情 |
+| `training_jobs` | 訓練任務與進度 |
+| `trained_models` | 模型設定、指標與部署狀態 |
+| `predictions` | 預測歷史 |
+| `etf_data_backups` | 行情更新前備份 |
+| `market_data_update_runs` | 每日自動更新執行紀錄 |
+| `chat_histories` | Agent 對話歷史 |
+
+## ML lifecycle API
+
+所有新版 ML API 以 `/api` 為前綴。
+
+| Method | Path | 說明 |
+|---|---|---|
+| GET | `/api/catalog` | 支援模型與股票 |
+| POST | `/api/training-jobs` | 建立訓練任務 |
+| GET | `/api/training-jobs` | 查詢訓練任務 |
+| GET | `/api/training-jobs/{job_id}` | 查詢單一任務 |
+| POST | `/api/training-jobs/{job_id}/retry` | 重試失敗任務 |
+| GET | `/api/models` | 查詢模型 |
+| POST | `/api/models/{model_id}/deploy` | 部署模型 |
+| POST | `/api/models/{model_id}/undeploy` | 下架模型 |
+| DELETE | `/api/models/{model_id}` | 刪除離線模型 |
+| POST | `/api/predictions` | 執行股價預測 |
+| GET | `/api/predictions` | 查詢預測歷史 |
+| POST | `/api/agent/chat` | PPAS Agent 對話 |
+
+完整 request/response schema 請查看 Swagger：
+
+```text
+http://localhost:8000/docs
+```
+
+## 開發模式
+
+### Frontend
+
+```bash
+npm install
+npm start
+```
+
+開發伺服器：
+
+```text
+http://localhost:3000
+```
+
+### Backend
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
+```
+
+### 驗證
+
+Frontend production build：
+
+```bash
+docker compose build web
+```
+
+Backend Python syntax：
+
+```bash
+docker compose exec backend-api \
+  python -m py_compile \
+  services/training.py \
+  services/market_data.py \
+  routes/ml_route.py \
+  utils/ETFdata_uploader.py
+```
+
+## 已知限制
+
+- Chronos Agent 目前仍使用簡化的預測邏輯，不等同於四種正式 trainer。
+- 方向準確率不是預測機率；目前尚未提供統計預測區間。
+- 平日休市判斷採「當日只檢查一次」策略，尚未直接串接 TWSE 交易日曆。
+- 多步預測會遞迴使用前一步輸出，預測期間越長，不確定性越高。
+- Create React App 已停止積極維護，未來可考慮遷移至 Vite。
+- 舊版相容 API 仍保留於 `backend/routes/route.py`，新功能應優先使用 `/api` ML lifecycle API。
+
+## 安全注意事項
+
+- 不要在程式碼、README、Docker image 或 Git commit 中放入 Atlas URI、密碼或 API key。
+- 正式環境應限制 CORS、MongoDB Network Access 與資料庫帳號權限。
+- 正式部署不應使用 Uvicorn `--reload`。
+- 模型預測結果僅供研究，不應直接作為投資決策。
