@@ -19,6 +19,11 @@ from config.database import (
     collection_name_training_jobs,
 )
 from services.training import ARTIFACT_ROOT, predict_model, train_model
+from services.market_data import (
+    ensure_market_data_current,
+    start_market_data_scheduler,
+    stop_market_data_scheduler,
+)
 
 
 router = APIRouter(prefix="/api", tags=["ML lifecycle"])
@@ -97,6 +102,9 @@ async def execute_training(job_id: str) -> None:
         {"$set": {"status": "training", "updated_at": utc_now()}},
     )
     try:
+        await asyncio.to_thread(
+            ensure_market_data_current, "before_model_training"
+        )
         rows = await asyncio.to_thread(
             filtered_rows,
             job["stock"],
@@ -184,6 +192,12 @@ async def initialize_ml_storage():
     )
     for job in interrupted:
         dispatch(job["id"])
+    start_market_data_scheduler()
+
+
+@router.on_event("shutdown")
+async def shutdown_market_data_scheduler():
+    await stop_market_data_scheduler()
 
 
 @router.get("/catalog")
@@ -366,6 +380,9 @@ async def create_prediction(payload: PredictionCreate):
         raise HTTPException(status_code=404, detail="找不到模型")
     if model["deployment_status"] != "online":
         raise HTTPException(status_code=409, detail="模型尚未部署")
+    await asyncio.to_thread(
+        ensure_market_data_current, "before_model_prediction"
+    )
     document = collection_name_etf_data.find_one(
         {"filename": model["stock"]}, {"data": {"$slice": -1}}
     )

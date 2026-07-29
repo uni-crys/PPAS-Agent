@@ -3,7 +3,7 @@ import torch
 import pandas as pd
 from datetime import datetime
 from config.database import collection_name_etf_data
-from utils.ETFdata_uploader import auto_update_etf_data
+from services.market_data import ensure_market_data_current
 
 class ETFChronosEngine:
     def __init__(self, model_id="amazon/chronos-t5-tiny"):
@@ -24,17 +24,11 @@ class ETFChronosEngine:
 
     def get_latest_data(self, filename: str):
         """從 MongoDB 獲取最近的數據"""
+        ensure_market_data_current("before_chronos_prediction")
         doc = collection_name_etf_data.find_one(
             {"filename": filename},
             {"data": {"$slice": -self.context_length}}
         )
-        if doc:
-            # 修正：doc["data"] 是一個 list，最後一筆通常在索引 -1
-            last_date_str = doc["data"][-1]["trade_date"]
-            if last_date_str != datetime.now().strftime('%Y-%m-%d') and datetime.now().hour >= 14:
-                print(f"資料過舊，觸發自動更新: {filename}")
-                auto_update_etf_data(dry_run=False)
-        
         if not doc or "data" not in doc:
             return None
         
