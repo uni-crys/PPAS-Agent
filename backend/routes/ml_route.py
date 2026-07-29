@@ -7,7 +7,6 @@ from typing import Any, Dict, List, Literal, Optional
 from uuid import uuid4
 
 import numpy as np
-import pandas as pd
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from pymongo import DESCENDING
@@ -18,7 +17,9 @@ from config.database import (
     collection_name_trained_models,
     collection_name_training_jobs,
 )
-from services.training import ARTIFACT_ROOT, predict_model, train_model
+from services.job_queue import enqueue_training
+from services.training_jobs import update_job
+from services.training import ARTIFACT_ROOT, predict_model
 from services.market_data import (
     ensure_market_data_current,
     start_market_data_scheduler,
@@ -35,7 +36,6 @@ MODEL_NAMES = {
     "AR": "ARIMA",
 }
 DEFAULT_STOCKS = ["0050", "0052", "0056", "00632R", "00679B", "00878"]
-active_tasks: Dict[str, asyncio.Task] = {}
 
 
 class TrainingJobCreate(BaseModel):
@@ -70,108 +70,6 @@ def supported_stocks() -> List[str]:
     return sorted(stocks) if stocks else DEFAULT_STOCKS
 
 
-def update_job(job_id: str, **values):
-    values["updated_at"] = utc_now()
-    collection_name_training_jobs.update_one(
-        {"id": job_id}, {"$set": values}
-    )
-
-
-def filtered_rows(stock: str, start_date: str, end_date: str):
-    document = collection_name_etf_data.find_one({"filename": stock})
-    if not document or not document.get("data"):
-        raise ValueError(f"MongoDB 找不到 {stock} 的 ETF 資料")
-    start = pd.to_datetime(start_date)
-    end = pd.to_datetime(end_date)
-    rows = []
-    for row in document["data"]:
-        trade_date = pd.to_datetime(row.get("trade_date"), errors="coerce")
-        if not pd.isna(trade_date) and start <= trade_date <= end:
-            rows.append(row)
-    rows.sort(key=lambda row: pd.to_datetime(row["trade_date"]))
-    return rows
-
-
-async def execute_training(job_id: str) -> None:
-    job = without_mongo_id(collection_name_training_jobs.find_one({"id": job_id}))
-    if not job:
-        return
-    update_job(job_id, status="running", progress=5, error=None)
-    collection_name_trained_models.update_one(
-        {"id": job["model_id"]},
-        {"$set": {"status": "training", "updated_at": utc_now()}},
-    )
-    try:
-        await asyncio.to_thread(
-            ensure_market_data_current, "before_model_training"
-        )
-        rows = await asyncio.to_thread(
-            filtered_rows,
-            job["stock"],
-            job["training_period"]["start"],
-            job["training_period"]["end"],
-        )
-        loop = asyncio.get_running_loop()
-
-        def report_progress(value: int):
-            loop.call_soon_threadsafe(
-                lambda: update_job(job_id, progress=int(value))
-            )
-
-        metrics, artifact_uri = await asyncio.to_thread(
-            train_model,
-            job["model_id"],
-            job["model_type"],
-            rows,
-            job["hyperparameters"],
-            report_progress,
-        )
-        completed_at = utc_now()
-        update_job(
-            job_id,
-            status="succeeded",
-            progress=100,
-            metrics=metrics,
-            artifact_uri=artifact_uri,
-            completed_at=completed_at,
-        )
-        collection_name_trained_models.update_one(
-            {"id": job["model_id"]},
-            {
-                "$set": {
-                    "status": "ready",
-                    "metrics": metrics,
-                    "artifact_uri": artifact_uri,
-                    "updated_at": completed_at,
-                }
-            },
-        )
-    except Exception as error:
-        update_job(
-            job_id,
-            status="failed",
-            error=str(error),
-            completed_at=utc_now(),
-        )
-        collection_name_trained_models.update_one(
-            {"id": job["model_id"]},
-            {
-                "$set": {
-                    "status": "failed",
-                    "error": str(error),
-                    "updated_at": utc_now(),
-                }
-            },
-        )
-    finally:
-        active_tasks.pop(job_id, None)
-
-
-def dispatch(job_id: str):
-    task = asyncio.create_task(execute_training(job_id))
-    active_tasks[job_id] = task
-
-
 @router.on_event("startup")
 async def initialize_ml_storage():
     await asyncio.to_thread(
@@ -183,15 +81,6 @@ async def initialize_ml_storage():
     await asyncio.to_thread(
         collection_name_predictions.create_index, "id", unique=True
     )
-    interrupted = await asyncio.to_thread(
-        lambda: list(
-            collection_name_training_jobs.find(
-                {"status": {"$in": ["queued", "running"]}}, {"id": 1}
-            )
-        )
-    )
-    for job in interrupted:
-        dispatch(job["id"])
     start_market_data_scheduler()
 
 
@@ -264,8 +153,34 @@ async def create_training_jobs(payload: TrainingJobCreate):
         }
         await asyncio.to_thread(collection_name_trained_models.insert_one, model)
         await asyncio.to_thread(collection_name_training_jobs.insert_one, job)
-        created.append(without_mongo_id(job))
-        dispatch(job_id)
+        try:
+            rq_job_id = await asyncio.to_thread(enqueue_training, job_id)
+            update_job(job_id, worker_job_id=rq_job_id)
+        except Exception as error:
+            update_job(
+                job_id,
+                status="failed",
+                error=f"QueueUnavailable: {error}",
+                completed_at=utc_now(),
+            )
+            collection_name_trained_models.update_one(
+                {"id": model_id},
+                {
+                    "$set": {
+                        "status": "failed",
+                        "error": "Training queue unavailable",
+                        "updated_at": utc_now(),
+                    }
+                },
+            )
+            raise HTTPException(
+                status_code=503, detail="訓練佇列目前無法使用"
+            ) from error
+        created.append(
+            without_mongo_id(
+                collection_name_training_jobs.find_one({"id": job_id})
+            )
+        )
     return {"jobs": created}
 
 
@@ -293,10 +208,21 @@ async def retry_training_job(job_id: str):
     )
     if not job:
         raise HTTPException(status_code=404, detail="找不到訓練任務")
-    if job_id in active_tasks:
-        raise HTTPException(status_code=409, detail="任務仍在執行")
-    update_job(job_id, status="queued", progress=0, error=None)
-    dispatch(job_id)
+    if job.get("status") in {"queued", "running", "retrying"}:
+        raise HTTPException(status_code=409, detail="任務仍在執行或等待重試")
+    update_job(
+        job_id,
+        status="queued",
+        progress=0,
+        error=None,
+        completed_at=None,
+    )
+    try:
+        rq_job_id = await asyncio.to_thread(enqueue_training, job_id)
+        update_job(job_id, worker_job_id=rq_job_id)
+    except Exception as error:
+        update_job(job_id, status="failed", error=f"QueueUnavailable: {error}")
+        raise HTTPException(status_code=503, detail="訓練佇列目前無法使用") from error
     return without_mongo_id(
         collection_name_training_jobs.find_one({"id": job_id})
     )

@@ -28,7 +28,7 @@ async def chat_with_agent(request: ChatRequest, x_user_account: str = Header(Non
         }
         
         # 打印收到請求的日誌，方便在終端機定位
-        logger.info(f"收到來自用戶 {x_user_account} 的請求: {request.user_input}")
+        logger.info("Agent request received")
         
         # 執行 Agent
         response = etf_agent_executor.invoke(
@@ -42,5 +42,5 @@ async def chat_with_agent(request: ChatRequest, x_user_account: str = Header(Non
             "account": x_user_account
         }
     except Exception as e:
-        logger.error(f"Agent 執行出錯: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Agent request failed")
+        raise HTTPException(status_code=500, detail="Agent request failed")

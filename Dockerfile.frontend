@@ -1,8 +1,8 @@
 # 階段 1: 構建 React 應用 (Build Stage)
-FROM node:18-alpine AS build-stage
+FROM node:20-alpine AS build-stage
 WORKDIR /app
 COPY package*.json .
-RUN npm install
+RUN npm ci
 COPY . .
 # 執行 React 構建命令
 RUN npm run build
@@ -12,8 +12,7 @@ RUN npm run build
 FROM nginx:stable-alpine AS production-stage
 
 # 將構建階段產生的靜態文件複製到 Nginx 的默認 HTML 目錄
-# 由於您的原始碼在根目錄，構建輸出通常在 /app/build
-COPY --from=build-stage /app/build /usr/share/nginx/html
+COPY --from=build-stage /app/dist /usr/share/nginx/html
 
 # 複製自定義的 Nginx 配置文件
 COPY nginx.conf /etc/nginx/conf.d/default.conf

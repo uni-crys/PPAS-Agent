@@ -24,6 +24,7 @@ backend/__pycache__/
 # ===== Secrets / Env =====
 .env
 .env.*
+!.env.example
 backend/env/
 secrets/
 credentials*.json

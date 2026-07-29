@@ -9,7 +9,9 @@ PPAS（Price Prediction as a Service）是一套可操作的 ETF 股價預測平
 - 2-Layer Neural Network（scikit-learn MLPRegressor）
 - Transformer（PyTorch）
 
-前端可設定股票、資料期間與超參數；後端會建立非同步訓練任務，將模型、指標與預測結果持久化至 MongoDB，並將模型 artifact 保存於 Docker volume。
+前端可設定股票、資料期間與超參數；後端會將訓練任務送入 Redis/RQ
+持久化佇列，由獨立 worker 執行。任務狀態、模型、指標與預測結果保存於
+MongoDB，模型 artifact 保存於 Docker volume。
 
 > 本專案提供模型研究與系統原型，不構成任何投資建議。
 
@@ -35,13 +37,15 @@ PPAS（Price Prediction as a Service）是一套可操作的 ETF 股價預測平
 flowchart LR
     UI["React UI"] -->|"/api"| Nginx["Nginx :80"]
     Nginx --> API["FastAPI :8000"]
-    API --> Jobs["Training jobs"]
-    Jobs --> LR["Linear Regression"]
-    Jobs --> AR["ARIMA"]
-    Jobs --> NN["Neural Network"]
-    Jobs --> TR["Transformer"]
+    API --> Queue["Redis / RQ queue"]
+    Queue --> Worker["Training worker"]
+    Worker --> LR["Linear Regression"]
+    Worker --> AR["ARIMA"]
+    Worker --> NN["Neural Network"]
+    Worker --> TR["Transformer"]
     API --> Mongo["MongoDB Atlas / Local MongoDB"]
-    Jobs --> Artifacts["Model artifact volume"]
+    Worker --> Mongo
+    Worker --> Artifacts["Model artifact volume"]
     API --> Yahoo["Yahoo Finance"]
     API --> Agent["PPAS Agent"]
 ```
@@ -63,13 +67,14 @@ flowchart LR
 
 | 區域 | 技術 |
 |---|---|
-| Frontend | React 18、React Router、React Bootstrap |
+| Frontend | React 18、React Router、React Bootstrap、Vite |
 | Reverse proxy | Nginx |
 | Backend | FastAPI、Uvicorn、Python 3.11 |
 | Database | MongoDB / MongoDB Atlas |
 | ML | scikit-learn、statsmodels、PyTorch |
 | Market data | pandas、yfinance |
 | Agent | LangChain、Google Generative AI |
+| Job queue | Redis 7、RQ worker |
 | Runtime | Docker Compose |
 
 ## 專案目錄
@@ -121,7 +126,7 @@ MongoDB Atlas 範例：
 MONGO_URI=mongodb+srv://<username>:<password>@<cluster-host>/?retryWrites=true&w=majority
 MONGO_DB_NAME=users_db
 GOOGLE_API_KEY=<optional-google-api-key>
-REACT_APP_API_BASE_URL=
+VITE_API_BASE_URL=
 ```
 
 注意：
@@ -152,6 +157,8 @@ docker compose up -d --build
 | PPAS 前端 | http://localhost |
 | FastAPI | http://localhost:8000 |
 | Swagger API 文件 | http://localhost:8000/docs |
+| Liveness | http://localhost:8000/health |
+| Readiness | http://localhost:8000/ready |
 | 本機 MongoDB | mongodb://localhost:27017 |
 
 查看容器：
@@ -160,10 +167,10 @@ docker compose up -d --build
 docker compose ps
 ```
 
-查看後端日誌：
+查看 API 與 worker 結構化 JSON 日誌：
 
 ```bash
-docker compose logs -f backend-api
+docker compose logs -f backend-api worker
 ```
 
 停止服務：
@@ -361,6 +368,64 @@ pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
 
+`backend/requirements.in` 是人工維護的直接 dependency 清單；
+`backend/requirements.txt` 是 Python 3.11 上由 `pip-compile` 產生的完整 pinned
+lock。調整直接 dependency 後，請重新產生 lock：
+
+```bash
+cd backend
+python -m piptools compile requirements.in \
+  --output-file requirements.txt \
+  --strip-extras \
+  --extra-index-url https://download.pytorch.org/whl/cpu
+```
+
+Backend Dockerfile 使用 multi-stage wheel build；編譯工具只存在 builder，
+不會進入 runtime image。第一次建置仍需下載 Torch CPU 與完整 wheels，之後只要
+`requirements.txt` 未變，Docker 會重用 dependency layer。
+
+另開終端啟動 Redis 與 worker：
+
+```bash
+docker compose up -d mongodb redis
+cd backend
+python worker.py
+```
+
+RQ 適合目前單一 Python 訓練 queue：相較 Celery，它不需要額外 result backend
+與複雜 routing 設定；相較引入更多應用框架，維護範圍較小。Redis AOF 保存等待中
+工作，RQ 保存 retry 與 timeout 狀態，MongoDB 則是 UI 查詢的業務狀態來源。
+預設每次訓練逾時 3600 秒，失敗自動重試 2 次（10、30 秒退避），都可由
+`.env` 調整。手動重試仍使用既有 API。
+
+`/health` 只確認 API process 存活；`/ready` 會 ping MongoDB 與 Redis，任一
+不可用便回傳 HTTP 503。每個 HTTP response 都包含 `X-Request-ID`，API 與
+worker log 分別帶 request ID / job ID。請勿把 request body、Authorization
+header 或使用者文件寫入 log。
+
+## CI
+
+`.github/workflows/ci.yml` 會在 push 與 pull request 執行：
+
+- Python compile/import、後端單元測試（安裝完整 pinned `requirements.txt`）
+- React test、critical dependency audit 與 Vite production build
+- Docker Compose config 驗證與前後端 image build
+
+pip、npm 與 BuildKit layer 均有快取；同一 branch 的舊執行會由 concurrency
+cancellation 取消。
+
+## 故障排查
+
+- `/health` 正常但 `/ready` 為 503：查看 response 的 `checks`，再執行
+  `docker compose ps` 與 `docker compose logs mongodb redis`。
+- 任務長時間 `queued`：確認 `worker` healthy/running，並查看
+  `docker compose logs worker`。worker 重啟後 Redis 內等待工作會繼續執行。
+- 任務為 `retrying`：前一次嘗試失敗，RQ 正等待退避；最後一次失敗或逾時會
+  寫成 `failed`，可經 `/api/training-jobs/{job_id}/retry` 手動重送。
+- artifact 找不到：確認 API 與 worker 都掛載同一 `model_artifacts` volume。
+- Redis volume 遺失會失去尚未執行的 queue payload；MongoDB job 記錄仍在，
+  但需要人工確認後透過 retry API 重送，避免不確定狀態重複訓練。
+
 ### 驗證
 
 Frontend production build：
@@ -382,11 +447,13 @@ docker compose exec backend-api \
 
 ## 已知限制
 
-- Chronos Agent 目前仍使用簡化的預測邏輯，不等同於四種正式 trainer。
+- Agent 的 Chronos 工具目前是固定比例的 mock prediction，不是真正的
+  Chronos 模型推論，也不等同於四種正式 trainer。
 - 方向準確率不是預測機率；目前尚未提供統計預測區間。
 - 平日休市判斷採「當日只檢查一次」策略，尚未直接串接 TWSE 交易日曆。
 - 多步預測會遞迴使用前一步輸出，預測期間越長，不確定性越高。
-- Create React App 已停止積極維護，未來可考慮遷移至 Vite。
+- React Router 目前公開版本仍有只影響 SSR/RSC/action server 路徑的 security
+  advisory；PPAS 是 client-only SPA，仍應在上游發布修正版後優先升級。
 - 舊版相容 API 仍保留於 `backend/routes/route.py`，新功能應優先使用 `/api` ML lifecycle API。
 
 ## 安全注意事項

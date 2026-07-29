@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from models.users import User
 from models.users import Login
 from models.model import Model
@@ -10,7 +10,7 @@ from config.database import collection_name_model
 from config.database import collection_name_model_training
 from config.database import collection_name_etf_data
 from fastapi.security import HTTPBasic
-from jose import jwt
+import jwt
 from fastapi.encoders import jsonable_encoder
 from fastapi.encoders import jsonable_encoder
 from passlib.context import CryptContext
@@ -18,6 +18,7 @@ import pandas as pd
 
 # 獲取當前檔案 (route.py) 的目錄，並取得它的上一層目錄 (backend 根目錄)
 import os
+import pprint
 import sys
 current_dir = os.path.dirname(os.path.abspath(__file__))
 parent_dir = os.path.dirname(current_dir)
@@ -27,13 +28,7 @@ if parent_dir not in sys.path:
     sys.path.insert(0, parent_dir)
 
 # 取得認證
-import pprint
-import aipaas_sdk
 import urllib3
-from aipaas_sdk import workspace_client
-from aipaas_sdk import mvc_client
-from aipaas_sdk import cms_client
-from aipaas_sdk import ams_client
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 router = APIRouter()
@@ -41,11 +36,49 @@ security = HTTPBasic()
 
 
 # GET Request Method
-SECRET_KEY = "09d25e094faa6ca2556c818166b7a9563b93f7099f6f0f4caa6cf63b88e8d3e7"
+SECRET_KEY = os.getenv("JWT_SECRET_KEY")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 pwd_context = CryptContext(schemes=["sha256_crypt"], deprecated="auto")
+
+
+def aipaas_clients():
+    """Load the optional legacy SDK only when a legacy endpoint is invoked."""
+    try:
+        import aipaas_sdk
+        from aipaas_sdk import ams_client, cms_client, mvc_client, workspace_client
+    except ImportError as error:
+        raise HTTPException(
+            status_code=503, detail="Legacy deployment SDK is not installed"
+        ) from error
+    required = (
+        "AIPAAS_URL",
+        "AIPAAS_ACCOUNT",
+        "AIPAAS_PASSWORD",
+        "AIPAAS_CF_CLIENT_ID",
+        "AIPAAS_CF_CLIENT_SECRET",
+    )
+    if any(not os.getenv(name) for name in required):
+        raise HTTPException(
+            status_code=503, detail="Legacy deployment integration is not configured"
+        )
+    auth_obj = aipaas_sdk.auth()
+    auth_obj.basic_login(
+        aipaas_url=os.environ["AIPAAS_URL"],
+        aipaas_verify=os.getenv("AIPAAS_VERIFY", "true").lower() == "true",
+        aipaas_http_proxy="",
+        aipaas_https_proxy="",
+        aipaas_account=os.environ["AIPAAS_ACCOUNT"],
+        aipaas_password=os.environ["AIPAAS_PASSWORD"],
+        aipaas_headers={
+            "CF-Access-Client-Id": os.environ["AIPAAS_CF_CLIENT_ID"],
+            "CF-Access-Client-Secret": os.environ["AIPAAS_CF_CLIENT_SECRET"],
+            "accept": "application/json",
+            "Content-Type": "application/json",
+        },
+    )
+    return auth_obj, workspace_client, mvc_client, cms_client, ams_client
 
 
 def verify_password(plain_password, hashed_password):
@@ -78,13 +111,8 @@ async def post_login(login: Login):
     #find user from db
     result = collection_name_user.find_one({'name': login.name})
 
-    # --- print error log ---
-    print(f"嘗試登入的使用者: {login.name}")
-    print(f"資料庫找到的結果: {result}")
-   
     # check the user exist
     if not result:
-        print("失敗原因：找不到該使用者")
         return {'status': False, 'message': 'User not found'}
     # check the password
     is_password_correct = False
@@ -94,13 +122,16 @@ async def post_login(login: Login):
         # 嘗試雜湊驗證 (如果資料庫存的是雜湊值)
         if pwd_context.verify(login.password, db_password):
             is_password_correct = True
-    except Exception as e:
+    except Exception:
         # 如果格式錯誤 (例如 db 存的是明文)，verify 會噴錯，這裡直接視為驗證失敗
-        print(f"加密驗證過程發生錯誤 (可能是密碼格式不正確): {e}")
         is_password_correct = False
 
     # 4. 回傳結果
     if is_password_correct:
+        if not SECRET_KEY:
+            raise HTTPException(
+                status_code=503, detail="JWT signing key is not configured"
+            )
         # 登入成功：產生 JWT Token 並回傳必要資訊
         data = {"name": login.name}
         encoded_jwt = jwt.encode(data, SECRET_KEY, algorithm=ALGORITHM)
@@ -111,7 +142,6 @@ async def post_login(login: Login):
         }
     else:
         # 登入失敗
-        print(f"失敗原因: 密碼不正確 (資料庫: {db_password}, 輸入: {login.password})")
         return {'status': False, 'message': 'Invalid password'}
 
 
@@ -163,17 +193,9 @@ async def post_modelinfo(model: Model):
 
         # send the model to cht
         print("\n\nlogin")
-        auth_obj = aipaas_sdk.auth()
-        auth_obj.basic_login(aipaas_url='https://poc-deepflow.inventai.com.tw',
-                             aipaas_verify=False,
-                             aipaas_http_proxy='',
-                             aipaas_https_proxy='',
-                             # 輸入帳號密碼
-                             aipaas_account='ppas',
-                             aipaas_password='adminppas',
-                             aipaas_headers={'CF-Access-Client-Id': 'd8803a9d5fa89f96d23303fdfe451f05.access', 'CF-Access-Client-Secret':
-                                             '35655aed80ecdb9fbe9ae1c5241d052bfd2c36b5d2a334e342c72e22bbc7d13d', 'accept': 'application/json', 'Content-Type': 'application/json'}
-                             )
+        auth_obj, workspace_client, mvc_client, cms_client, ams_client = (
+            aipaas_clients()
+        )
 
         print("\n\nget workspace")
 
@@ -326,17 +348,9 @@ async def modify_training_models(opt: ModelModify):
     query = {'modelnumber': opt.modelnumber}
     print(opt.operation)
     print("\n\nlogin")
-    auth_obj = aipaas_sdk.auth()
-    auth_obj.basic_login(aipaas_url='https://poc-deepflow.inventai.com.tw',
-                         aipaas_verify=False,
-                         aipaas_http_proxy='',
-                         aipaas_https_proxy='',
-                         # 輸入帳號密碼
-                         aipaas_account='ppas',
-                         aipaas_password='adminppas',
-                         aipaas_headers={'CF-Access-Client-Id': 'd8803a9d5fa89f96d23303fdfe451f05.access', 'CF-Access-Client-Secret':
-                                         '35655aed80ecdb9fbe9ae1c5241d052bfd2c36b5d2a334e342c72e22bbc7d13d', 'accept': 'application/json', 'Content-Type': 'application/json'}
-                         )
+    auth_obj, workspace_client, mvc_client, cms_client, ams_client = (
+        aipaas_clients()
+    )
 
     print("\n\nget workspace")
     workspace_client_obj = workspace_client(auth_obj)
@@ -478,17 +492,9 @@ async def find_csv_data():
 @router.get('/connect')
 async def connect_to_cht():
     print("\n\nlogin")
-    auth_obj = aipaas_sdk.auth()
-    auth_obj.basic_login(aipaas_url='https://poc-deepflow.inventai.com.tw',
-                         aipaas_verify=False,
-                         aipaas_http_proxy='',
-                         aipaas_https_proxy='',
-                         # 輸入帳號密碼
-                         aipaas_account='ppas',
-                         aipaas_password='adminppas',
-                         aipaas_headers={'CF-Access-Client-Id': 'd8803a9d5fa89f96d23303fdfe451f05.access', 'CF-Access-Client-Secret':
-                                         '35655aed80ecdb9fbe9ae1c5241d052bfd2c36b5d2a334e342c72e22bbc7d13d', 'accept': 'application/json', 'Content-Type': 'application/json'}
-                         )
+    auth_obj, workspace_client, mvc_client, cms_client, ams_client = (
+        aipaas_clients()
+    )
 
     print("\n\nget workspace")
 
