@@ -6,7 +6,7 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_community.chat_message_histories import ChatMessageHistory
 from langchain_core.runnables.history import RunnableWithMessageHistory
 from langchain_mongodb import MongoDBChatMessageHistory
-from config.database import MONGO_DETAILS
+from config.database import MONGO_DB_NAME, MONGO_DETAILS
 from agents.tools import get_etf_prediction, update_etf_database
 
 load_dotenv()
@@ -17,7 +17,7 @@ def get_session_history(session_id: str):
     return MongoDBChatMessageHistory(
         connection_string=MONGO_DETAILS,
         session_id=session_id,
-        database_name="users_db",        # 你的資料庫名稱
+        database_name=MONGO_DB_NAME,
         collection_name="chat_histories" # 存放對話紀錄的 collection
     )
 

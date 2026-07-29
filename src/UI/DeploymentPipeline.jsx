@@ -1,367 +1,197 @@
-//Model
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Button from "react-bootstrap/Button";
-import Modal from "react-bootstrap/Modal";
-import TheNavbar from "./NavBar";
+import Badge from "react-bootstrap/Badge";
 import Form from "react-bootstrap/Form";
-//Styles
+import Modal from "react-bootstrap/Modal";
+import Spinner from "react-bootstrap/Spinner";
+import Table from "react-bootstrap/Table";
+import TheNavbar from "./NavBar";
+import { apiRequest } from "../utils/api";
 import "../Styles/DeploymentPipeline.css";
 
-import { useState, useEffect } from "react";
-
-const apiBaseUrl =
-  process.env.REACT_APP_API_BASE_URL || "http://localhost:3000";
-
 function DeploymentPipeline() {
-  const [themodels, setThemodels] = useState([]);
-  const [theOGmodels, setTheOGmodels] = useState([]);
-  const [showarrNotes, setShowarrNotes] = useState([]);
-  const [showarrHyperparameters, setShowarrHyperparameters] = useState([]);
-  const [modelselector, setModelSelector] = useState("ALL");
-  const [stockselector, setStockSelector] = useState("ALL");
-  const [sortway, setSortway] = useState("date_lowhigh");
-  // 定義 fetchData 函數
-  const fetchData = async () => {
+  const [models, setModels] = useState([]);
+  const [modelType, setModelType] = useState("ALL");
+  const [stock, setStock] = useState("ALL");
+  const [sort, setSort] = useState("newest");
+  const [selectedModel, setSelectedModel] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState("");
+  const [error, setError] = useState("");
+
+  const loadModels = useCallback(async () => {
+    setLoading(true);
     try {
-      // 获取数据
-      let result = await fetch(`${apiBaseUrl}/deploymentpipeline/find`, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        redirect: "follow",
-      });
-
-      // 解析 JSON 格式的数据
-      result = await result.json();
-      // console.log(result);
-      // 更新组件状态
-      setThemodels(result);
-      setTheOGmodels(result);
-      // 初始化 showarrNotes 和 showarrHyperparameters
-      let tmpshowarr = new Array(result.length).fill(false);
-      setShowarrNotes(tmpshowarr);
-      setShowarrHyperparameters(tmpshowarr);
-    } catch (error) {
-      console.error("Error fetching data:", error);
+      const result = await apiRequest("/models");
+      setModels(result.models);
+      setError("");
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setLoading(false);
     }
-  };
-  // 在组件加载时自动获取数据
+  }, []);
+
   useEffect(() => {
-    fetchData();
-  }, []); // 空数组表示只在组件加载时执行一次
+    loadModels();
+  }, [loadModels]);
 
-  const handleCloseNots = (index) => {
-    const newArray = [...showarrNotes];
-    newArray[index] = false;
-    setShowarrNotes(newArray);
-  };
-
-  const handleShowNotes = (index) => {
-    const newArray = [...showarrNotes];
-    newArray[index] = true;
-    setShowarrNotes(newArray);
-  };
-
-  const handleCloseHyperparameters = (index) => {
-    const newArray = [...showarrHyperparameters];
-    newArray[index] = false;
-    setShowarrHyperparameters(newArray);
-  };
-
-  const handleShowHyperparameters = (index) => {
-    const newArray = [...showarrHyperparameters];
-    newArray[index] = true;
-    setShowarrHyperparameters(newArray);
-  };
-
-  const optModel = async (modelnumber, operation) => {
-    let result = await fetch(`${apiBaseUrl}/deploymentpipeline/modify`, {
-      method: "post",
-      body: JSON.stringify({
-        modelnumber: modelnumber,
-        operation: operation,
-      }),
-      headers: {
-        "Content-Type": "application/json",
-      },
+  const visibleModels = useMemo(() => {
+    const filtered = models.filter(
+      (model) =>
+        (modelType === "ALL" || model.model_type === modelType) &&
+        (stock === "ALL" || model.stock === stock)
+    );
+    return [...filtered].sort((a, b) => {
+      if (sort === "accuracy") {
+        return (b.metrics?.accuracy || 0) - (a.metrics?.accuracy || 0);
+      }
+      if (sort === "mse") {
+        return (a.metrics?.mse ?? Infinity) - (b.metrics?.mse ?? Infinity);
+      }
+      return new Date(b.created_at) - new Date(a.created_at);
     });
-    result = await result.json();
-    // console.warn(result);
-    if (result.status) {
-      alert(result.operation + " Success");
-      setModelSelector("ALL");
-      setStockSelector("ALL");
-      setSortway("date_lowhigh");
-      fetchData();
-    } else {
-      // console.log(result);
-      alert(result.operation + " Failed");
+  }, [models, modelType, stock, sort]);
+
+  const mutateModel = async (model, operation) => {
+    setBusyId(model.id);
+    setError("");
+    try {
+      if (operation === "delete") {
+        await apiRequest(`/models/${model.id}`, { method: "DELETE" });
+      } else {
+        await apiRequest(`/models/${model.id}/${operation}`, { method: "POST" });
+      }
+      await loadModels();
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusyId("");
     }
-  };
-
-  const handleDeploy = (e) => {
-    optModel(e.target.value, "Deploy");
-  };
-
-  const handleDelete = (e) => {
-    optModel(e.target.value, "Delete");
-  };
-
-  const handleRemove = (e) => {
-    optModel(e.target.value, "Remove");
-  };
-
-  const updateModels = (model, stock, sortWay) => {
-    let filteredModels = [...theOGmodels];
-
-    // 搜尋模型
-    if (model !== "ALL") {
-      filteredModels = filteredModels.filter((item) =>
-        item.modelnumber.includes(model)
-      );
-    }
-
-    // 搜尋股票
-    if (stock !== "ALL") {
-      filteredModels = filteredModels.filter((item) =>
-        item.stock.includes(stock)
-      );
-    }
-
-    // 排序模型
-    if (sortWay === "date_highlow") {
-      filteredModels.sort(
-        (a, b) => new Date(a.trainingtime) - new Date(b.trainingtime)
-      );
-    } else if (sortWay === "date_lowhigh") {
-      filteredModels.sort(
-        (a, b) => new Date(b.trainingtime) - new Date(a.trainingtime)
-      );
-    } else if (sortWay === "acc_highlow") {
-      filteredModels.sort(
-        (a, b) => parseFloat(b.accuracy) - parseFloat(a.accuracy)
-      );
-    } else if (sortWay === "acc_lowhigh") {
-      filteredModels.sort(
-        (a, b) => parseFloat(a.accuracy) - parseFloat(b.accuracy)
-      );
-    } else if (sortWay === "mse_lowhigh") {
-      filteredModels.sort((a, b) => parseFloat(a.mse) - parseFloat(b.mse));
-    } else if (sortWay === "mse_highlow") {
-      filteredModels.sort((a, b) => parseFloat(b.mse) - parseFloat(a.mse));
-    }
-
-    // 更新狀態以顯示過濾和排序後的模型
-    setThemodels(filteredModels);
-  };
-
-  const handleSearchModel = (e) => {
-    const modelselector = e.target.value;
-    setModelSelector(modelselector);
-    updateModels(modelselector, stockselector, sortway);
-  };
-
-  const handleSearchStock = (e) => {
-    const stock = e.target.value;
-    setStockSelector(stock);
-    updateModels(modelselector, stock, sortway);
-  };
-
-  const handleSortWay = (e) => {
-    const sortWay = e.target.value;
-    setSortway(sortWay);
-    updateModels(modelselector, stockselector, sortWay);
   };
 
   return (
     <div>
       <TheNavbar />
-      <div className="DeploymentPipelineContainer">
-        <div className="DeploymentPipeline-Selection">
-          <h5>選擇搜尋模型種類：</h5>
-          <Form.Select
-            className="DeploymentPipeline-Selector"
-            aria-label="Default select example"
-            onChange={handleSearchModel}
-            value={modelselector}
-          >
-            <option value="ALL">All models</option>
-            <option value="TR">Transformer</option>
-            <option value="NN">2-Layer Neural Network</option>
-            <option value="LR">Linear Regression</option>
-            <option value="AR">Arima</option>
-          </Form.Select>
-          <h5>選擇搜尋股票種類：</h5>
-          <Form.Select
-            className="DeploymentPipeline-Selector"
-            aria-label="Default select example"
-            onChange={handleSearchStock}
-            value={stockselector}
-          >
-            <option value="ALL">All stocks</option>
-            <option value="0050">0050</option>
-            <option value="0052">0052</option>
-            <option value="0056">0056</option>
-            <option value="00632R">00632R</option>
-            <option value="00679B">00679B</option>
-            <option value="00878">00878</option>
-          </Form.Select>
-          <h5>選擇排序方式：</h5>
-          <Form.Select
-            className="DeploymentPipeline-Selector"
-            aria-label="Default select example"
-            onChange={handleSortWay}
-            value={sortway}
-          >
-            <option value="date_highlow">訓練日期遠到近</option>
-            <option value="date_lowhigh">訓練日期近到遠</option>
-            <option value="acc_highlow">準確率高到低</option>
-            <option value="acc_lowhigh">準確率低到高</option>
-            <option value="mse_lowhigh">均方誤差低到高</option>
-            <option value="mse_highlow">均方誤差高到低</option>
-          </Form.Select>
-        </div>
-        <div className="DeploymentPipelineContainer-Inside">
-          <div className="TheModelItem-Fake">
-            <div className="TheModelItem-title TheModelItem-Words-Deploy">
-              部署
-            </div>
-            <div className="TheModelItem-title TheModelItem-Words-Delete">
-              刪除
-            </div>
-            <div className="TheModelItem-title TheModelItem-Words-Removed">
-              下架部署
-            </div>
-            <div className="TheModelItem-title TheModelItem-Words-Model_No">
-              模型編號
-            </div>
-            <div className="TheModelItem-title TheModelItem-Words-Training_Date">
-              訓練日期
-            </div>
-            <div className="TheModelItem-title TheModelItem-Words-Accuracy">
-              準確率
-            </div>
-            <div className="TheModelItem-title TheModelItem-Words-MSE">
-              均方誤差
-            </div>
-            <div className="TheModelItem-title TheModelItem-Words-User">
-              User
-            </div>
-            <div className="TheModelItem-title TheModelItem-Words-Stock">
-              股票
-            </div>
-            <div className="TheModelItem-title TheModelItem-Words-Notes">
-              筆記
-            </div>
-            <div className="TheModelItem-title TheModelItem-Words-Hyperparameters">
-              超參數
-            </div>
+      <main className="model-management-page">
+        <header className="management-header">
+          <div>
+            <p className="prototype-eyebrow">MODEL REGISTRY</p>
+            <h2>模型管理與部署</h2>
+            <p>管理已完成與訓練中的模型，並控制推論服務狀態。</p>
           </div>
-          <div className="DeploymentPipelineItems">
-            {themodels.map((item, index) => (
-              <div key={index} className="TheModelItem">
-                <Button
-                  className="TheModelItem-Deploy"
-                  variant="success"
-                  disabled={item.deploy === "Yes"}
-                  value={item.modelnumber}
-                  onClick={handleDeploy}
-                >
-                  部署
-                </Button>
-                <Button
-                  className="TheModelItem-Delete"
-                  variant="danger"
-                  value={item.modelnumber}
-                  onClick={handleDelete}
-                >
-                  刪除
-                </Button>
-                <Button
-                  className="TheModelItem-Removed"
-                  variant="warning"
-                  disabled={item.deploy === "No"}
-                  value={item.modelnumber}
-                  onClick={handleRemove}
-                >
-                  下架部署
-                </Button>
-                <div className="TheModelItem-Words">{item.modelnumber}</div>
-                <div className="TheModelItem-Date">{item.trainingtime}</div>
-                <div className="TheModelItem-Acc">{item.accuracy}</div>
-                <div className="TheModelItem-Mse">{item.mse}</div>
-                <div className="TheModelItem-User">{item.user}</div>
-                <div className="TheModelItem-Stock">{item.stock}</div>
-                <img
-                  className="notes-icon"
-                  src="./IMG/notes.png"
-                  alt="Notes"
-                  onClick={() => handleShowNotes(index)}
-                />
-                <img
-                  className="inforamtion-icon"
-                  src="./IMG/information.png"
-                  alt="Information"
-                  onClick={() => handleShowHyperparameters(index)}
-                />
-                <Modal
-                  show={showarrNotes[index]}
-                  onHide={() => handleCloseNots(index)}
-                >
-                  <Modal.Header closeButton>
-                    <Modal.Title>筆記</Modal.Title>
-                  </Modal.Header>
-                  <Modal.Body>{item.note}</Modal.Body>
-                  <Modal.Footer>
-                    <Button
-                      variant="secondary"
-                      onClick={() => handleCloseNots(index)}
-                    >
-                      Close
-                    </Button>
-                  </Modal.Footer>
-                </Modal>
-                <Modal
-                  show={showarrHyperparameters[index]}
-                  onHide={() => handleCloseHyperparameters(index)}
-                >
-                  <Modal.Header closeButton>
-                    <Modal.Title>超參數</Modal.Title>
-                  </Modal.Header>
-                  <Modal.Body>
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>超参数名稱</th>
-                          <th>初始值</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {Object.entries(item.hyperparameter).map(
-                          ([key, value]) => (
-                            <tr key={key}>
-                              <td>{key}</td>
-                              <td>{value}</td>
-                            </tr>
-                          )
+          <Button variant="outline-dark" onClick={loadModels}>重新整理</Button>
+        </header>
+
+        <section className="management-filters">
+          <Form.Group>
+            <Form.Label>模型類型</Form.Label>
+            <Form.Select value={modelType} onChange={(event) => setModelType(event.target.value)}>
+              <option value="ALL">全部模型</option>
+              <option value="TR">Transformer</option>
+              <option value="NN">2-Layer Neural Network</option>
+              <option value="LR">Linear Regression</option>
+              <option value="AR">ARIMA</option>
+            </Form.Select>
+          </Form.Group>
+          <Form.Group>
+            <Form.Label>股票</Form.Label>
+            <Form.Select value={stock} onChange={(event) => setStock(event.target.value)}>
+              <option value="ALL">全部股票</option>
+              {["0050", "0052", "0056", "00632R", "00679B", "00878"].map((item) => (
+                <option value={item} key={item}>{item}</option>
+              ))}
+            </Form.Select>
+          </Form.Group>
+          <Form.Group>
+            <Form.Label>排序</Form.Label>
+            <Form.Select value={sort} onChange={(event) => setSort(event.target.value)}>
+              <option value="newest">建立時間：新到舊</option>
+              <option value="accuracy">Accuracy：高到低</option>
+              <option value="mse">MSE：低到高</option>
+            </Form.Select>
+          </Form.Group>
+        </section>
+
+        {error && <div className="alert alert-danger">{error}</div>}
+
+        <section className="management-table-card">
+          {loading ? (
+            <div className="management-empty"><Spinner animation="border" /> 載入模型中</div>
+          ) : visibleModels.length === 0 ? (
+            <div className="management-empty">
+              <h4>目前沒有模型</h4>
+              <p>請先到模型訓練頁建立一批訓練任務。</p>
+            </div>
+          ) : (
+            <Table responsive hover className="align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>模型</th><th>股票</th><th>訓練狀態</th><th>部署狀態</th>
+                  <th>Accuracy</th><th>MSE</th><th>建立時間</th><th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleModels.map((model) => (
+                  <tr key={model.id}>
+                    <td><strong>{model.id}</strong><small>{model.model_name}</small></td>
+                    <td>{model.stock}</td>
+                    <td>
+                      <Badge bg={model.status === "ready" ? "success" : "warning"}>
+                        {model.status === "ready" ? "可部署" : "訓練中"}
+                      </Badge>
+                    </td>
+                    <td>
+                      <Badge bg={model.deployment_status === "online" ? "primary" : "secondary"}>
+                        {model.deployment_status === "online" ? "已上線" : "未部署"}
+                      </Badge>
+                    </td>
+                    <td>{model.metrics?.accuracy ?? "—"}</td>
+                    <td>{model.metrics?.mse ?? "—"}</td>
+                    <td>{new Date(model.created_at).toLocaleString("zh-TW")}</td>
+                    <td>
+                      <div className="management-actions">
+                        <Button size="sm" variant="outline-secondary" onClick={() => setSelectedModel(model)}>
+                          詳情
+                        </Button>
+                        {model.deployment_status === "online" ? (
+                          <Button size="sm" variant="warning" disabled={busyId === model.id}
+                            onClick={() => mutateModel(model, "undeploy")}>下架</Button>
+                        ) : (
+                          <Button size="sm" variant="success"
+                            disabled={model.status !== "ready" || busyId === model.id}
+                            onClick={() => mutateModel(model, "deploy")}>部署</Button>
                         )}
-                      </tbody>
-                    </table>
-                  </Modal.Body>
-                  <Modal.Footer>
-                    <Button
-                      variant="secondary"
-                      onClick={() => handleCloseHyperparameters(index)}
-                    >
-                      Close
-                    </Button>
-                  </Modal.Footer>
-                </Modal>
+                        <Button size="sm" variant="outline-danger"
+                          disabled={model.deployment_status === "online" || busyId === model.id}
+                          onClick={() => mutateModel(model, "delete")}>刪除</Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </section>
+      </main>
+
+      <Modal show={Boolean(selectedModel)} onHide={() => setSelectedModel(null)} size="lg" centered>
+        <Modal.Header closeButton><Modal.Title>模型詳情</Modal.Title></Modal.Header>
+        <Modal.Body>
+          {selectedModel && (
+            <div className="model-detail-grid">
+              <div><span>模型編號</span><strong>{selectedModel.id}</strong></div>
+              <div><span>資料區間</span><strong>{selectedModel.training_period.start} ～ {selectedModel.training_period.end}</strong></div>
+              <div><span>建立者</span><strong>{selectedModel.user}</strong></div>
+              <div><span>備註</span><strong>{selectedModel.note || "無"}</strong></div>
+              <div className="model-detail-wide">
+                <span>超參數</span>
+                <pre>{JSON.stringify(selectedModel.hyperparameters, null, 2)}</pre>
               </div>
-            ))}
-          </div>
-        </div>
-      </div>
+            </div>
+          )}
+        </Modal.Body>
+      </Modal>
     </div>
   );
 }

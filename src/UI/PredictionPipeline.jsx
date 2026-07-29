@@ -1,219 +1,213 @@
-//Model
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Button from "react-bootstrap/Button";
-import TheNavbar from "./NavBar";
+import Badge from "react-bootstrap/Badge";
 import Form from "react-bootstrap/Form";
-import { useState, useEffect } from "react";
-//Styles
+import Spinner from "react-bootstrap/Spinner";
+import TheNavbar from "./NavBar";
+import { apiRequest } from "../utils/api";
 import "../Styles/PredictionPipeline.css";
 
-const apiBaseUrl =
-  process.env.REACT_APP_API_BASE_URL || "http://localhost:3000";
+const today = new Date().toISOString().slice(0, 10);
+const createBlock = () => ({
+  id: crypto.randomUUID(),
+  modelType: "TR",
+  stock: "0050",
+  modelId: "",
+  targetDate: today,
+  result: null,
+  loading: false,
+  error: "",
+});
 
 function PredictionPipeline() {
-  const initialBlockState = {
-    modeltype: "TR",
-    stock: "0050",
-    modelnumber: "",
-    themodels: [],
-    starttime: "2024-11-19",
-  };
+  const [models, setModels] = useState([]);
+  const [blocks, setBlocks] = useState([createBlock()]);
+  const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState("");
 
-  const [blocks, setBlocks] = useState([initialBlockState]);
-
-  const fetchData = async (index, modeltype, stock) => {
-    let result = await fetch(`${apiBaseUrl}/predictionpipeline/find`, {
-      method: "post",
-      body: JSON.stringify({
-        modeltype: modeltype,
-        stock: stock,
-      }),
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-    result = await result.json();
-    console.warn(result);
-    if (result) {
-      setBlocks((prevBlocks) =>
-        prevBlocks.map((block, i) => {
-          if (i === index) {
-            return {
-              ...block,
-              themodels:
-                result.length === 0
-                  ? [{ modelnumber: "沒有模型符合此條件" }]
-                  : result,
-            };
-          }
-          return block;
-        })
-      );
+  const loadModels = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await apiRequest("/models?deployment_status=online");
+      setModels(response.models);
+      setPageError("");
+    } catch (error) {
+      setPageError(error.message);
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchData(0, blocks[0].modeltype, blocks[0].stock);
-  }, []); // 空数组表示只在组件加载时执行一次
+    loadModels();
+  }, [loadModels]);
 
-  const handleChangeModel = (event, index) => {
-    const { value } = event.target;
-    setBlocks((prevBlocks) =>
-      prevBlocks.map((block, i) => {
-        if (i === index) {
-          fetchData(index, value, block.stock);
-          return { ...block, modeltype: value };
-        }
-        return block;
-      })
+  const updateBlock = (id, patch) => {
+    setBlocks((current) =>
+      current.map((block) => (block.id === id ? { ...block, ...patch } : block))
     );
   };
 
-  const handleChangeStock = (event, index) => {
-    const { value } = event.target;
-    setBlocks((prevBlocks) =>
-      prevBlocks.map((block, i) => {
-        if (i === index) {
-          fetchData(index, block.modeltype, value);
-          return { ...block, stock: value };
-        }
-        return block;
-      })
-    );
-  };
-
-  const handleChangeModelNumber = (event, index) => {
-    const { value } = event.target;
-    setBlocks((prevBlocks) =>
-      prevBlocks.map((block, i) => {
-        if (i === index) {
-          return { ...block, modelnumber: value };
-        }
-        return block;
-      })
-    );
-  };
-
-  const handleChangeStarttime = (event, index) => {
-    const { value } = event.target;
-    setBlocks((prevBlocks) =>
-      prevBlocks.map((block, i) => {
-        if (i === index) {
-          return { ...block, starttime: value };
-        }
-        return block;
-      })
-    );
-  };
-
-  const handleAddBlock = () => {
-    if (blocks.length < 4) {
-      setBlocks((prevBlocks) => [...prevBlocks, initialBlockState]);
-    } else {
-      alert("最多只能添加4个block");
+  const predict = async (block) => {
+    if (!block.modelId) {
+      updateBlock(block.id, { error: "請先選擇已部署模型" });
+      return;
     }
-  };
-
-  const handleRemoveBlock = () => {
-    if (blocks.length > 1) {
-      setBlocks((prevBlocks) => prevBlocks.slice(0, -1));
-    } else {
-      alert("最少需要一个block");
+    updateBlock(block.id, { loading: true, error: "", result: null });
+    try {
+      const result = await apiRequest("/predictions", {
+        method: "POST",
+        body: JSON.stringify({
+          model_id: block.modelId,
+          target_date: block.targetDate,
+        }),
+      });
+      updateBlock(block.id, { loading: false, result });
+    } catch (error) {
+      updateBlock(block.id, { loading: false, error: error.message });
     }
   };
 
   return (
     <div>
       <TheNavbar />
-      <div className="PredictionPipelineContainer">
-        <div className="PredictionPipelineContainer-Outside ">
-          <div className="PredictionPipelineContainer-description">
-            <h5>
-              模型推論可以幫助您同時進行四個已部署模型的價預測比較，
-              <br />
-              價預測結果可以幫助您對欲預測日期的價格提供參考，
-              <br />
-              推薦以同預測日期多個不同模型種類的價預測結果作為比較基準。
-            </h5>
+      <main className="prediction-page">
+        <header className="prediction-header">
+          <div>
+            <p className="prototype-eyebrow">MODEL INFERENCE</p>
+            <h2>股價預測工作台</h2>
+            <p>最多並排比較四個已部署模型的預測結果。</p>
           </div>
-          <div className="PredictionPipelineContainer-Button">
-            <Button variant="outline-success" onClick={handleAddBlock}>
-              新增
-            </Button>
-            <Button variant="outline-danger" onClick={handleRemoveBlock}>
-              移除
+          <div className="prediction-header-actions">
+            <Button variant="outline-dark" onClick={loadModels}>重新整理模型</Button>
+            <Button variant="warning" disabled={blocks.length >= 4}
+              onClick={() => setBlocks((current) => [...current, createBlock()])}>
+              新增比較
             </Button>
           </div>
-        </div>
+        </header>
 
-        <div className="PredictionPipelineContainer-Inside">
+        {pageError && <div className="alert alert-danger">{pageError}</div>}
+        {!loading && models.length === 0 && (
+          <div className="alert alert-warning">
+            目前沒有已部署模型。請先到「模型管理與部署」將完成訓練的模型上線。
+          </div>
+        )}
+
+        <div className="prediction-grid">
           {blocks.map((block, index) => (
-            <div
-              className="PredictionPipelineContainer-Inferencing-Block"
-              key={index}
-            >
-              <div className="PredictionPipelineContainer-Deployed-Model theblock">
-                <h3>選擇模型種類：</h3>
-                <Form.Select
-                  aria-label="Default select example"
-                  onChange={(e) => handleChangeModel(e, index)}
-                  value={block.modeltype}
-                >
-                  <option value="TR">Transformer</option>
-                  <option value="NN">2-Layer Neural Network</option>
-                  <option value="LR">Linear Regression</option>
-                  <option value="AR">Arima</option>
-                </Form.Select>
-              </div>
-              <div className="PredictionPipelineContainer-Deployed-Model theblock">
-                <h3>選擇模型股票：</h3>
-                <Form.Select
-                  aria-label="Default select example"
-                  onChange={(e) => handleChangeStock(e, index)}
-                  value={block.stock}
-                >
-                  <option value="0050">0050</option>
-                  <option value="0052">0052</option>
-                  <option value="0056">0056</option>
-                  <option value="00632R">00632R</option>
-                  <option value="00679B">00679B</option>
-                  <option value="00878">00878</option>
-                </Form.Select>
-              </div>
-              <div className="PredictionPipelineContainer-Deployed-Model theblock">
-                <h3>選擇已部署模型：</h3>
-                <Form.Select
-                  aria-label="Default select example"
-                  onChange={(e) => handleChangeModelNumber(e, index)}
-                  value={block.modelnumber}
-                >
-                  {block.themodels.map((model, i) => (
-                    <option key={i} value={model.modelnumber}>
-                      {model.modelnumber}
-                    </option>
-                  ))}
-                </Form.Select>
-              </div>
-              <div className="PredictionPipelineContainer-Deployed-Model theblock">
-                <h3>選擇預測日期：</h3>
-                <Form.Control
-                  type="date"
-                  onChange={(e) => handleChangeStarttime(e, index)}
-                  value={block.starttime}
-                />
-              </div>
-              <Button
-                className="PredictionPipelineContainer-Inferencing-theButton"
-                variant="warning"
-              >
-                預測
-              </Button>
-              <div className="PredictionPipelineContainer-Result theblock">
-                <h4>結果：</h4>
-              </div>
-            </div>
+            <PredictionCard
+              key={block.id}
+              block={block}
+              index={index}
+              models={models}
+              loadingModels={loading}
+              onChange={(patch) => updateBlock(block.id, patch)}
+              onPredict={() => predict(block)}
+              onRemove={() => setBlocks((current) => current.filter((item) => item.id !== block.id))}
+              canRemove={blocks.length > 1}
+            />
           ))}
         </div>
+      </main>
+    </div>
+  );
+}
+
+function PredictionCard({
+  block,
+  index,
+  models,
+  loadingModels,
+  onChange,
+  onPredict,
+  onRemove,
+  canRemove,
+}) {
+  const compatibleModels = useMemo(
+    () => models.filter(
+      (model) => model.model_type === block.modelType && model.stock === block.stock
+    ),
+    [models, block.modelType, block.stock]
+  );
+
+  const changeSelection = (patch) => onChange({ ...patch, modelId: "", result: null, error: "" });
+
+  return (
+    <article className="prediction-card">
+      <div className="prediction-card-header">
+        <div><small>比較項目 {index + 1}</small><h4>{block.stock} 預測</h4></div>
+        {canRemove && <Button size="sm" variant="link" className="text-danger" onClick={onRemove}>移除</Button>}
       </div>
+
+      <Form.Group className="mb-3">
+        <Form.Label>模型類型</Form.Label>
+        <Form.Select value={block.modelType}
+          onChange={(event) => changeSelection({ modelType: event.target.value })}>
+          <option value="TR">Transformer</option>
+          <option value="NN">2-Layer Neural Network</option>
+          <option value="LR">Linear Regression</option>
+          <option value="AR">ARIMA</option>
+        </Form.Select>
+      </Form.Group>
+
+      <Form.Group className="mb-3">
+        <Form.Label>股票</Form.Label>
+        <Form.Select value={block.stock}
+          onChange={(event) => changeSelection({ stock: event.target.value })}>
+          {["0050", "0052", "0056", "00632R", "00679B", "00878"].map((stock) => (
+            <option key={stock} value={stock}>{stock}</option>
+          ))}
+        </Form.Select>
+      </Form.Group>
+
+      <Form.Group className="mb-3">
+        <Form.Label>已部署模型</Form.Label>
+        <Form.Select value={block.modelId}
+          disabled={loadingModels || compatibleModels.length === 0}
+          onChange={(event) => onChange({ modelId: event.target.value, result: null, error: "" })}>
+          <option value="">{loadingModels ? "載入中…" : compatibleModels.length ? "請選擇模型" : "沒有符合的已部署模型"}</option>
+          {compatibleModels.map((model) => (
+            <option key={model.id} value={model.id}>{model.id}</option>
+          ))}
+        </Form.Select>
+      </Form.Group>
+
+      <Form.Group className="mb-3">
+        <Form.Label>預測日期</Form.Label>
+        <Form.Control type="date" min={today} value={block.targetDate}
+          onChange={(event) => onChange({ targetDate: event.target.value, result: null })} />
+      </Form.Group>
+
+      <Button className="w-100" variant="warning" onClick={onPredict}
+        disabled={block.loading || !block.modelId}>
+        {block.loading ? <><Spinner size="sm" /> 預測中</> : "執行預測"}
+      </Button>
+
+      {block.error && <div className="alert alert-danger mt-3 mb-0">{block.error}</div>}
+      {block.result && <PredictionResult result={block.result} />}
+    </article>
+  );
+}
+
+function PredictionResult({ result }) {
+  const positive = result.predicted_change_percent >= 0;
+  return (
+    <div className="prediction-result">
+      <div className="prediction-result-title">
+        <span>預測結果</span>
+        <Badge bg="success">模型推論</Badge>
+      </div>
+      <div className="prediction-price">{result.predicted_price}</div>
+      <div className={positive ? "prediction-up" : "prediction-down"}>
+        {positive ? "▲" : "▼"} {Math.abs(result.predicted_change_percent)}%
+      </div>
+      <dl>
+        <div><dt>參考價格</dt><dd>{result.reference_price}</dd></div>
+        <div><dt>方向準確率</dt><dd>{result.confidence == null ? "—" : `${Math.round(result.confidence * 100)}%`}</dd></div>
+        <div><dt>目標日期</dt><dd>{result.target_date}</dd></div>
+      </dl>
+      <small>{result.message}</small>
     </div>
   );
 }

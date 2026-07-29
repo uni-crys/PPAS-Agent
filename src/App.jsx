@@ -1,7 +1,7 @@
 //Modules
 import React from "react";
 import "bootstrap/dist/css/bootstrap.min.css";
-import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { RequireToken } from "./Auth.jsx";
 //UI
 import ModelPipeline from "./UI/ModelPipeline.jsx";
@@ -75,11 +75,7 @@ function App() {
         <Route
           exact
           path="/Signup"
-          element={
-            <RequireToken>
-              <Signup />
-            </RequireToken>
-          }
+          element={<Signup />}
         />
         <Route
           exact

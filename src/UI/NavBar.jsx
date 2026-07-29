@@ -1,26 +1,45 @@
 import Container from "react-bootstrap/Container";
 import Nav from "react-bootstrap/Nav";
 import Navbar from "react-bootstrap/Navbar";
-import { Link } from "react-router-dom"; 
+import { Link, useLocation } from "react-router-dom";
 
-function TheNavbar(props) {
+function TheNavbar() {
+  const location = useLocation();
+  const links = [
+    ["/Home", "總覽"],
+    ["/Chat", "AI 分析"],
+    ["/ModelPipeline", "模型訓練"],
+    ["/ModelPipelineTraining", "訓練結果"],
+    ["/DeploymentPipeline", "模型管理"],
+    ["/PredictionPipeline", "股價預測"],
+  ];
+
   return (
-    <Navbar expand="lg" className="bg-body-tertiary">
-      <Container>
-        <Navbar.Brand as={Link} to="/Home">股價預測分析系統</Navbar.Brand>
+    <Navbar expand="lg" className="app-navbar" sticky="top">
+      <Container fluid="xl">
+        <Navbar.Brand as={Link} to="/Home" className="app-brand">
+          <span className="brand-mark">P</span>
+          <span><strong>PPAS</strong><small>Prediction Studio</small></span>
+        </Navbar.Brand>
         <Navbar.Toggle aria-controls="basic-navbar-nav" />
         <Navbar.Collapse id="basic-navbar-nav">
-          <Nav className="me-auto">
-            <Nav.Link as={Link} to="/Home">首頁</Nav.Link>
-            <Nav.Link as={Link} to="/Chat">PPAS AI Agent</Nav.Link>
-            <Nav.Link as={Link} to="/ModelPipeline">模型訓練</Nav.Link>
-            <Nav.Link as={Link} to="/DeploymentPipeline">模型部署與刪除</Nav.Link>
-            <Nav.Link as={Link} to="/PredictionPipeline">模型推論</Nav.Link>
+          <Nav className="mx-auto app-nav-links">
+            {links.map(([path, label]) => (
+              <Nav.Link
+                key={path}
+                as={Link}
+                to={path}
+                className={location.pathname === path ? "active" : ""}
+              >
+                {label}
+              </Nav.Link>
+            ))}
           </Nav>
+          <Link to="/Profile" className="profile-link" aria-label="個人資料">
+            <span className="profile-avatar">U</span>
+            <span>帳戶</span>
+          </Link>
         </Navbar.Collapse>
-        <Link to="/Profile">
-          <img className="user" src="./IMG/user.png" alt="user" />
-        </Link>
       </Container>
     </Navbar>
   );

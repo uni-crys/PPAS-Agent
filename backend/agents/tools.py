@@ -19,8 +19,16 @@ def update_etf_database() -> str:
     當使用者要求『更新最新股價』、『同步資料』，或是當前預測日期不是最新時，呼叫此工具。
     """
     try:
-        auto_update_etf_data()
-        return "ETF 資料庫已成功更新至最新交易日數據。"
+        result = auto_update_etf_data(dry_run=False)
+        if result["failed_tickers"]:
+            return (
+                f"ETF 資料更新部分失敗：新增 {result['total_new_rows']} 筆，"
+                f"失敗 {result['failed_tickers']} 檔。"
+            )
+        return (
+            f"ETF 資料庫更新完成，共新增 {result['total_new_rows']} 筆、"
+            f"更新 {result['updated_tickers']} 檔。"
+        )
     except Exception as e:
         return f"資料庫更新失敗，錯誤訊息: {str(e)}"
 

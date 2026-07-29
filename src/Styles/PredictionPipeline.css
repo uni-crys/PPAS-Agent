@@ -1,61 +1,99 @@
-.PredictionPipelineContainer {
-    display: flex;
-    justify-content: center;
-    align-items: center;
+.prediction-page {
+  max-width: 1460px;
+  margin: 0 auto;
+  padding: 54px 28px 72px;
+}
+
+.prediction-header,
+.prediction-header-actions,
+.prediction-card-header,
+.prediction-result-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.prediction-header {
+  margin-bottom: 26px;
+}
+.prediction-header h2{margin:0 0 8px;color:var(--ink);font-size:34px;font-weight:800;letter-spacing:-.035em}.prediction-header p:last-child{margin:0;color:var(--text-muted)}
+
+.prediction-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  align-items: start;
+  gap: 18px;
+}
+
+.prediction-card {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: white;
+  box-shadow: var(--shadow);
+  transition:transform .18s ease,box-shadow .18s ease;
+}
+.prediction-card:hover{transform:translateY(-2px);box-shadow:0 22px 60px rgba(31,35,60,.12)}
+
+.prediction-card-header {
+  margin-bottom: 18px;
+}
+
+.prediction-card-header small {
+  color: #667085;
+}
+
+.prediction-result {
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: 12px;
+  border:1px solid #e8e5fb;
+  background: linear-gradient(145deg,#faf9ff,#f3f1ff);
+  text-align: center;
+}
+
+.prediction-price {
+  margin-top: 14px;
+  font-size: 42px;
+  font-weight: 800;
+  color:var(--ink);
+  letter-spacing:-.04em;
+}
+
+.prediction-up { color: #16875b; }
+.prediction-down { color: #cf3a3a; }
+
+.prediction-result dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 18px 0 12px;
+}
+
+.prediction-result dl div {
+  padding: 10px 5px;
+  border-radius: 8px;
+  background: white;
+}
+
+.prediction-result dt {
+  color: #667085;
+  font-size: 12px;
+}
+
+.prediction-result dd {
+  margin: 4px 0 0;
+  font-weight: 700;
+}
+
+.prediction-result small {
+  color: #667085;
+}
+
+@media (max-width: 720px) {
+  .prediction-header {
+    align-items: flex-start;
     flex-direction: column;
-}
-.PredictionPipelineContainer-description {
-    display: flex;
-    justify-content: flex-start;
-    width: 75%;
-    flex-direction: column;
-}
-.PredictionPipelineContainer-Inside {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-direction: row;
-}
-.PredictionPipelineContainer-Outside {
-    display: flex;
-    width: 80%;
-    justify-content: space-around;
-    align-items: center;
-    flex-direction: row;
-}
-.PredictionPipelineContainer-Deployed-Model {
-    display: flex;
-    justify-content: space-around;
-    align-items: center;
-    flex-direction: column;
-    width: 100%;
-    padding: 10px;
-}
-.PredictionPipelineContainer-Inferencing-Block {
-    width: 350px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-direction: column;
-    margin: 10px;
-}
-.PredictionPipelineContainer-Inferencing-theButton {
-    width: 150px;
-}
-.PredictionPipelineContainer-Result {
-    width: 100%;
-    height: 450px;
-    padding: 10px;
-}
-@media screen and (max-width: 1200px) {
-    .PredictionPipelineContainer-Inside {
-        display: flex;
-        flex-wrap: wrap; /* 如果空間不足，子元素換行 */
-    }
-    
-    .PredictionPipelineContainer-Inferencing-Block {
-        width: 350px; /* 每個 block 寬度為父元素的一半，這樣兩個就會一排 */
-        box-sizing: border-box; /* 避免寬度受邊框和內邊距影響 */
-        padding: 10px; /* 調整間距，根據需要自行調整 */
-    }    
+  }
 }

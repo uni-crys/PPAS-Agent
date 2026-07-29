@@ -22,9 +22,9 @@ numpy<2.0.0
 # 加入 aipaas_sdk 依賴
 mlflow
 scikit-learn
+statsmodels
 
 # 機器學習 (CPU 優化版)
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch==2.4.0
-
 
